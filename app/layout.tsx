@@ -1,22 +1,33 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
 });
 
+// Outfit carries no Myanmar glyphs. Without an explicit fallback, Burmese content
+// (club names, for one) renders in whatever font the device happens to ship.
+const notoMyanmar = Noto_Sans_Myanmar({
+  variable: "--font-noto-myanmar",
+  subsets: ["myanmar"],
+  weight: ["400", "500"],
+});
+
 export const metadata: Metadata = {
-  title: "Virtual UIT Campus",
+  title: "Virtual Campus System",
   description:
     "Centralized campus platform for the University of Information Technology — campus map, timetables, room reservations, clubs and events.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${outfit.variable} ${notoMyanmar.variable} h-full antialiased`}
+    >
       <body className="min-h-full">{children}</body>
     </html>
   );

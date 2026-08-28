@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Search, Users } from "lucide-react";
+import { LogOut, Search } from "lucide-react";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
 import { ProfileMenu } from "./profile-menu";
@@ -28,10 +28,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           name="Daw Nwe Ni"
           role="Administrator · Registrar's Office"
           onClose={() => setMenuOpen(false)}
-          actions={[
-            { icon: Users, label: "Switch to student app", onClick: () => router.push("/student/dashboard") },
-            { icon: LogOut, label: "Log out", onClick: () => router.push("/login") },
-          ]}
+          actions={[{ icon: LogOut, label: "Log out", onClick: () => router.push("/login") }]}
         />
       )}
       <div className="flex min-h-0 flex-1">

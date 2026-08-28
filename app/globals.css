@@ -46,8 +46,10 @@
   --color-info-bg: #eff6ff;
   --color-info-border: #b2ccff;
 
-  /* Typography — Inter 400/500/600 */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Typography — Outfit 400/500/600, with Noto Sans Myanmar covering Burmese */
+  --font-sans:
+    var(--font-outfit), var(--font-noto-myanmar), ui-sans-serif, system-ui, -apple-system,
+    sans-serif;
 
   --text-display: 28px;
   --text-display--line-height: 36px;

@@ -17,8 +17,6 @@ export type NavItem = {
   badge?: number;
 };
 
-export type NavEntry = NavItem | { section: string };
-
 export const STUDENT_NAV: NavItem[] = [
   { href: "/student/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/student/map", icon: Map, label: "Campus Map" },
@@ -27,12 +25,6 @@ export const STUDENT_NAV: NavItem[] = [
   { href: "/student/clubs", icon: Users, label: "Clubs" },
   { href: "/student/messages", icon: MessageSquare, label: "Messages", badge: 2 },
   { href: "/student/events", icon: CalendarClock, label: "Events" },
-];
-
-export const LEADER_NAV: NavEntry[] = [
-  ...STUDENT_NAV,
-  { section: "My Club" },
-  { href: "/student/my-club", icon: Shield, label: "Java Society" },
 ];
 
 export const ADMIN_NAV: NavItem[] = [

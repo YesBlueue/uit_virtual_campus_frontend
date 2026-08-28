@@ -2,30 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { NavEntry } from "./nav-config";
+import type { NavItem } from "./nav-config";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ items }: { items: NavEntry[] }) {
+export function Sidebar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
 
   return (
     <nav className="w-(--sidebar-w) shrink-0 border-r border-(--border-default) bg-gray-0 p-3">
       <ul className="flex flex-col gap-0.5">
-        {items.map((item, i) => {
-          if ("section" in item) {
-            return (
-              <li
-                key={item.section}
-                className="mt-4 mb-1 px-3 text-small font-medium tracking-wide text-muted uppercase"
-              >
-                {item.section}
-              </li>
-            );
-          }
+        {items.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
           return (
-            <li key={i}>
+            <li key={item.href}>
               <Link
                 href={item.href}
                 aria-current={active ? "page" : undefined}
