@@ -1,26 +1,107 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   Virtual UIT Campus Design System — tokens
+   Teal #017E8B primary ramp, cool-tinted gray ramp, 4px spacing grid.
+   Exposed through Tailwind v4 @theme so they generate real utilities
+   (bg-brand-500, text-muted, rounded-card, shadow-sm, text-h2 ...).
+   ------------------------------------------------------------------ */
+@theme {
+  /* Brand — teal ramp around the #017E8B primary */
+  --color-brand-50: #e6f4f6;
+  --color-brand-100: #c3e5e9;
+  --color-brand-200: #8fced6;
+  --color-brand-300: #5ab6c2;
+  --color-brand-400: #269fae;
+  --color-brand-500: #017e8b;
+  --color-brand-600: #016b76;
+  --color-brand-700: #015862;
+  --color-brand-800: #01454d;
+  --color-brand-900: #002f35;
+
+  /* Gray — cool-tinted neutral ramp */
+  --color-gray-0: #ffffff;
+  --color-gray-50: #f7f9fa;
+  --color-gray-100: #eff2f4;
+  --color-gray-200: #e2e7ea;
+  --color-gray-300: #cbd3d8;
+  --color-gray-400: #9aa6ae;
+  --color-gray-500: #6b7a83;
+  --color-gray-600: #4e5c65;
+  --color-gray-700: #3a464e;
+  --color-gray-800: #273137;
+  --color-gray-900: #161d22;
+
+  /* Semantic */
+  --color-success: #15803d;
+  --color-success-bg: #ecfdf3;
+  --color-success-border: #abefc6;
+  --color-warning: #b45309;
+  --color-warning-bg: #fef6e7;
+  --color-warning-border: #f5d9a8;
+  --color-error: #b42318;
+  --color-error-bg: #fef3f2;
+  --color-error-border: #fecdc9;
+  --color-info: #175cd3;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #b2ccff;
+
+  /* Typography — Inter 400/500/600 */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --text-display: 28px;
+  --text-display--line-height: 36px;
+  --text-h2: 22px;
+  --text-h2--line-height: 30px;
+  --text-h3: 17px;
+  --text-h3--line-height: 24px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-small: 12px;
+  --text-small--line-height: 18px;
+
+  /* Radii — 6px controls, 8px cards/modals, full-round badges */
+  --radius-control: 6px;
+  --radius-card: 8px;
+
+  /* Elevation — sm for dropdowns/popovers, md for modals. Nothing else shadowed. */
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --shadow-md: 0 4px 8px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+}
+
+/* Semantic aliases — role-based names used across components */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --border-default: var(--color-gray-200);
+  --text-heading: var(--color-gray-900);
+  --text-body-color: var(--color-gray-700);
+  --text-secondary: var(--color-gray-600);
+  --text-muted: var(--color-gray-500);
+  --icon-muted: var(--color-gray-400);
+  --content-max: 1200px;
+  --topbar-h: 64px;
+  --sidebar-w: 240px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-border-default: var(--border-default);
+  --color-heading: var(--text-heading);
+  /* Named "ink", not "body": `text-body` is already the 14px font-size utility. */
+  --color-ink: var(--text-body-color);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-icon-muted: var(--icon-muted);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-gray-50);
+  color: var(--text-body-color);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* Flat focus ring, no transforms — per design system interaction spec */
+*:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 1px;
 }
