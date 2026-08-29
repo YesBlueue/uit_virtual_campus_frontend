@@ -49,7 +49,7 @@ export function Topbar({
 }) {
   return (
     <header className="flex h-(--topbar-h) shrink-0 items-center gap-4 border-b border-(--border-default) bg-gray-0 px-6">
-      <Logo subtitle />
+      <Logo subtitle size={48} />
       <div className="ml-2 max-w-[420px] flex-1">{search}</div>
       <div className="ml-auto flex items-center gap-1">
         <IconButton label="Notifications" count={notifications}>

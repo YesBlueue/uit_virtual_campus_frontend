@@ -3,10 +3,13 @@ import { cn } from "@/lib/utils";
 
 export function Logo({
   subtitle,
+  size = 40,
   className,
 }: {
   /** Adds the university name under the wordmark — used in the app header bar. */
   subtitle?: boolean;
+  /** Mark size in px. Set inline rather than via a class so any value works. */
+  size?: number;
   className?: string;
 }) {
   return (
@@ -16,11 +19,12 @@ export function Logo({
       <Image
         src="/uit-vcs-logo.svg"
         alt=""
-        width={40}
-        height={40}
+        width={size}
+        height={size}
         priority
         unoptimized
-        className="size-10 shrink-0"
+        className="shrink-0"
+        style={{ width: size, height: size }}
       />
       <span className="flex flex-col justify-center">
         <span className="text-h3 leading-tight font-semibold whitespace-nowrap text-heading">
