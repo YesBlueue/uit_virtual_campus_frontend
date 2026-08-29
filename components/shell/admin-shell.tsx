@@ -32,7 +32,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         />
       )}
       <div className="flex min-h-0 flex-1">
-        <Sidebar items={ADMIN_NAV} />
+        <Sidebar groups={ADMIN_NAV} />
         <main className="min-w-0 flex-1 overflow-auto">
           <div className="mx-auto max-w-(--content-max) p-6">{children}</div>
         </main>

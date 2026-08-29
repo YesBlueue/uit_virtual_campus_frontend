@@ -34,8 +34,8 @@ export default function ApprovalsPage() {
   return (
     <div>
       <PageHeader
-        breadcrumb={["Admin", "Reservation Approvals"]}
-        title="Reservation Approvals"
+        breadcrumb={["Admin", "Reservations"]}
+        title="Reservations"
         description="Approve or reject room and multipurpose-hall requests. Approvals mark the room reserved on the campus map."
       />
 

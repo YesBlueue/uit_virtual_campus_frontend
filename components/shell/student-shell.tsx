@@ -37,7 +37,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
         />
       )}
       <div className="flex min-h-0 flex-1">
-        <Sidebar items={STUDENT_NAV} />
+        <Sidebar groups={STUDENT_NAV} />
         <main className={`min-w-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto"}`}>
           <div className={`mx-auto max-w-(--content-max) ${fullBleed ? "h-full" : "p-6"}`}>
             {children}
