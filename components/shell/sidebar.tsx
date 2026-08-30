@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
@@ -8,13 +7,19 @@ import type { NavGroup } from "./nav-config";
 import { cn } from "@/lib/utils";
 
 /**
- * Deep-teal brand rail. Collapses to an icon-only rail; the collapsed state
- * lives here because nothing outside the sidebar needs to know about it —
- * flex handles giving the freed width back to the content area.
+ * Deep-teal brand rail. Collapse state is owned by the shell rather than here,
+ * because the topbar's teal corner block has to match this width.
  */
-export function Sidebar({ groups }: { groups: NavGroup[] }) {
+export function Sidebar({
+  groups,
+  collapsed,
+  onToggle,
+}: {
+  groups: NavGroup[];
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <nav
@@ -78,7 +83,7 @@ export function Sidebar({ groups }: { groups: NavGroup[] }) {
 
       <button
         type="button"
-        onClick={() => setCollapsed((v) => !v)}
+        onClick={onToggle}
         aria-expanded={!collapsed}
         aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}

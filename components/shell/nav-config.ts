@@ -46,6 +46,12 @@ export const STUDENT_NAV: NavGroup[] = [
       { href: "/student/messages", icon: MessageSquare, label: "Messages", badge: 2 },
     ],
   },
+  // The signed-in student leads Java Society. Once auth exists this section
+  // should appear only when the user's role/membership record says so.
+  {
+    section: "My Club",
+    items: [{ href: "/student/my-club", icon: Shield, label: "Java Society" }],
+  },
 ];
 
 export const ADMIN_NAV: NavGroup[] = [
@@ -58,6 +64,7 @@ export const ADMIN_NAV: NavGroup[] = [
         label: "Reservations",
         badge: 2,
       },
+      { href: "/admin/messages", icon: MessageSquare, label: "Messages", badge: 2 },
     ],
   },
   {

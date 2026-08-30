@@ -4,11 +4,14 @@ import { ChevronRight } from "lucide-react";
 export function PageHeader({
   breadcrumb,
   title,
+  meta,
   description,
   actions,
 }: {
   breadcrumb?: string[];
   title: string;
+  /** Status that belongs to the thing itself, e.g. an "Approved" badge beside its name. */
+  meta?: ReactNode;
   description?: string;
   actions?: ReactNode;
 }) {
@@ -28,7 +31,10 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-display font-semibold text-heading">{title}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-display font-semibold text-heading">{title}</h1>
+            {meta}
+          </div>
           {description && <p className="mt-1 text-body text-muted">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 gap-2">{actions}</div>}

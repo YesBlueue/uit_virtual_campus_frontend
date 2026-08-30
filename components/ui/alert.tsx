@@ -26,7 +26,7 @@ export function Alert({
 }) {
   const { box, icon: Icon } = TONES[tone];
   return (
-    <div className={cn("flex gap-3 rounded-card border p-4", box, className)}>
+    <div className={cn("flex gap-3 rounded-card border px-4 py-3", box, className)}>
       <Icon size={18} className="mt-0.5 shrink-0" />
       <div className="flex-1">
         {title && <div className="text-body font-medium">{title}</div>}

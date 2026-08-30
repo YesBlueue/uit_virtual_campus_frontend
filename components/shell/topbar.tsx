@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Bell, MessageSquare } from "lucide-react";
 import { Logo } from "./logo";
+import { cn } from "@/lib/utils";
 
 function IconButton({
   label,
@@ -37,6 +38,7 @@ export function Topbar({
   notifications,
   messages,
   search,
+  collapsed,
   onMessages,
   onProfile,
 }: {
@@ -44,28 +46,43 @@ export function Topbar({
   notifications?: number;
   messages?: number;
   search?: ReactNode;
+  /** Matches the rail's width so the teal column runs unbroken to the top corner. */
+  collapsed?: boolean;
   onMessages?: () => void;
   onProfile: () => void;
 }) {
   return (
-    <header className="flex h-(--topbar-h) shrink-0 items-center gap-4 border-b border-(--border-default) bg-gray-0 px-6">
-      <Logo subtitle size={48} />
-      <div className="ml-2 max-w-[420px] flex-1">{search}</div>
-      <div className="ml-auto flex items-center gap-1">
-        <IconButton label="Notifications" count={notifications}>
-          <Bell size={18} />
-        </IconButton>
-        <IconButton label="Messages" count={messages} onClick={onMessages}>
-          <MessageSquare size={18} />
-        </IconButton>
-        <button
-          type="button"
-          aria-label="Open profile menu"
-          onClick={onProfile}
-          className="ml-2 grid size-9 cursor-pointer place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
-        >
-          {userInitials}
-        </button>
+    <header className="flex h-(--topbar-h) shrink-0 items-center bg-gray-0">
+      {/* Continues the sidebar's teal up into the top-left corner. */}
+      <div
+        className={cn(
+          "flex h-full shrink-0 items-center bg-brand-900 transition-[width] duration-200 motion-reduce:transition-none",
+          // Optically, not mathematically, centred: true centring reads as
+          // misaligned against the left-aligned nav beneath it.
+          collapsed ? "w-16 justify-center" : "w-(--sidebar-w) px-3.5",
+        )}
+      >
+        {collapsed ? <Logo markOnly size={34} /> : <Logo subtitle onDark dense size={36} />}
+      </div>
+
+      <div className="flex h-full min-w-0 flex-1 items-center gap-4 border-b border-(--border-default) px-6">
+        <div className="max-w-[420px] flex-1">{search}</div>
+        <div className="ml-auto flex items-center gap-1">
+          <IconButton label="Notifications" count={notifications}>
+            <Bell size={18} />
+          </IconButton>
+          <IconButton label="Messages" count={messages} onClick={onMessages}>
+            <MessageSquare size={18} />
+          </IconButton>
+          <button
+            type="button"
+            aria-label="Open profile menu"
+            onClick={onProfile}
+            className="ml-2 grid size-9 cursor-pointer place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
+          >
+            {userInitials}
+          </button>
+        </div>
       </div>
     </header>
   );

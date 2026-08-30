@@ -4,21 +4,30 @@ import { cn } from "@/lib/utils";
 export function Logo({
   subtitle,
   size = 40,
+  onDark,
+  markOnly,
+  dense,
   className,
 }: {
   /** Adds the university name under the wordmark — used in the app header bar. */
   subtitle?: boolean;
   /** Mark size in px. Set inline rather than via a class so any value works. */
   size?: number;
+  /** Flips the wordmark to white for the teal rail. */
+  onDark?: boolean;
+  /** Drops the wordmark — for the collapsed rail, where it wouldn't fit. */
+  markOnly?: boolean;
+  /** Smaller type so the full lockup fits the rail's width. */
+  dense?: boolean;
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
+    <span className={cn("inline-flex items-center", dense ? "gap-2" : "gap-2.5", className)}>
       {/* unoptimized: SVGs are already vector, and the optimizer refuses them
           unless dangerouslyAllowSVG is enabled globally. */}
       <Image
         src="/uit-vcs-logo.svg"
-        alt=""
+        alt={markOnly ? "Virtual Campus System" : ""}
         width={size}
         height={size}
         priority
@@ -26,16 +35,30 @@ export function Logo({
         className="shrink-0"
         style={{ width: size, height: size }}
       />
-      <span className="flex flex-col justify-center">
-        <span className="text-h3 leading-tight font-semibold whitespace-nowrap text-heading">
-          Virtual Campus System
-        </span>
-        {subtitle && (
-          <span className="text-small leading-tight whitespace-nowrap text-muted">
-            University of Information Technology
+      {!markOnly && (
+        <span className="flex flex-col justify-center">
+          <span
+            className={cn(
+              "leading-tight font-semibold whitespace-nowrap",
+              dense ? "text-[15px]" : "text-h3",
+              onDark ? "text-white" : "text-heading",
+            )}
+          >
+            Virtual Campus System
           </span>
-        )}
-      </span>
+          {subtitle && (
+            <span
+              className={cn(
+                "leading-tight whitespace-nowrap",
+                dense ? "text-[11px]" : "text-small",
+                onDark ? "text-white/60" : "text-muted",
+              )}
+            >
+              University of Information Technology
+            </span>
+          )}
+        </span>
+      )}
     </span>
   );
 }
