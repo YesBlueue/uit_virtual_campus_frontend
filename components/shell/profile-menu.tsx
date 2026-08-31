@@ -1,46 +1,39 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, type LucideIcon } from "lucide-react";
+import { Popover } from "./popover";
 
 export type MenuAction = { icon: LucideIcon; label: string; onClick: () => void };
 
 export function ProfileMenu({
   name,
   role,
+  profileHref,
   actions,
   onClose,
 }: {
   name: string;
   role: string;
+  /** The name block is the way into account settings. */
+  profileHref: string;
   actions: MenuAction[];
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  // The prototype skipped this; production closes on outside click and Esc.
-  useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-
   return (
-    <div
-      ref={ref}
-      className="absolute top-14 right-6 z-60 w-60 rounded-card border border-(--border-default) bg-gray-0 p-1.5 shadow-sm"
-    >
-      <div className="mb-1.5 border-b border-(--border-default) px-3 pt-2 pb-2.5">
-        <div className="text-body font-medium text-heading">{name}</div>
-        <div className="text-small text-muted">{role}</div>
-      </div>
+    <Popover onClose={onClose} className="w-60 p-1.5">
+      <Link
+        href={profileHref}
+        onClick={onClose}
+        className="flex items-center gap-2 rounded-control px-3 py-2 hover:bg-gray-50"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body font-medium text-heading">{name}</span>
+          <span className="block truncate text-small text-muted">{role}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-icon-muted" />
+      </Link>
+      <div className="my-1.5 border-b border-(--border-default)" />
       {actions.map(({ icon: Icon, label, onClick }) => (
         <button
           key={label}
@@ -55,6 +48,6 @@ export function ProfileMenu({
           {label}
         </button>
       ))}
-    </div>
+    </Popover>
   );
 }

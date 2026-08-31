@@ -209,3 +209,28 @@ export const clubEvents: ClubEvent[] = [
   { title: "Club orientation", when: "Wed 3 Sep · 09:00", where: "Lecture Hall 1", going: 42, tone: "success", label: "Confirmed" },
   { title: "Open Source Day booth", when: "Fri 12 Sep · 14:00", where: "Multipurpose Hall", going: 26, tone: "info", label: "Published" },
 ];
+
+/* ------------------------------- notifications ------------------------------ */
+
+export type Notification = {
+  id: string;
+  title: string;
+  detail: string;
+  time: string;
+  unread: boolean;
+  /** Where the notification came from — a row nobody can follow is decoration. */
+  href: string;
+};
+
+export const studentNotifications: Notification[] = [
+  { id: "n1", title: "Reservation approved", detail: "Lecture Hall 1 (101) · Wed 3 Sep, 09:00–11:00", time: "08:12", unread: true, href: "/student/reservations" },
+  { id: "n2", title: "New club message", detail: "Java Society · Meeting moved to Room 305", time: "Yesterday", unread: true, href: "/student/messages" },
+  { id: "n3", title: "Event reminder", detail: "Open Source Day · Fri 12 Sep, Multipurpose Hall", time: "Mon", unread: true, href: "/student/events" },
+  { id: "n4", title: "Reservation rejected", detail: "Multipurpose Hall · clashes with Open Source Day", time: "22 Aug", unread: false, href: "/student/reservations" },
+];
+
+export const adminNotifications: Notification[] = [
+  { id: "a1", title: "New reservation request", detail: "Thet Naing · K-Lab (422), Tue 2 Sep 14:00–16:00", time: "09:40", unread: true, href: "/admin/approvals" },
+  { id: "a2", title: "New club application", detail: "Debate Circle · led by Aye Chan", time: "Yesterday", unread: true, href: "/admin/clubs" },
+  { id: "a3", title: "Schedule updated", detail: "CS-3A · Data Communications moved to Room 305", time: "Mon", unread: false, href: "/admin/schedules" },
+];

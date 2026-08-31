@@ -1,12 +1,10 @@
 import { CalendarPlus, ImageIcon, Mail, Phone, Plus, Upload } from "lucide-react";
+import { DetailsCard } from "@/components/details-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Table } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { clubEvents, clubMembers, type ClubEvent } from "@/lib/data";
 
 const GALLERY_SLOTS = 12;
@@ -71,67 +69,51 @@ export default function MyClubPage() {
             />
           </Card>
 
-          <Card>
-            <CardHeader
-              title="Club profile"
-              subtitle="Shown to every student on the Clubs page."
-              action={<Button size="sm">Save</Button>}
-            />
-            {/* Inputs stop at a readable measure — a 700px-wide email field looks broken. */}
-            <div className="flex max-w-lg flex-col gap-4">
-              <Field
-                label="Club logo"
-                htmlFor="club-logo"
-                hint="Square image, at least 256×256. Shown wherever the club is listed."
-              >
-                <div className="flex items-center gap-3">
-                  <div className="grid size-16 shrink-0 place-items-center rounded-control border border-(--border-default) bg-gray-100">
-                    <ImageIcon size={20} className="text-icon-muted" />
-                  </div>
-                  {/* A native file input, visually hidden and driven by its own label —
-                      keeps the keyboard and screen-reader behaviour the browser gives free. */}
-                  <label
-                    htmlFor="club-logo"
-                    className={buttonClasses({ variant: "secondary", size: "sm" })}
-                  >
-                    <Upload size={16} />
-                    Choose file
-                  </label>
-                  <input id="club-logo" type="file" accept="image/*" className="sr-only" />
-                </div>
-              </Field>
-              <Field label="Club name" required htmlFor="club-name">
-                <Input id="club-name" defaultValue="Java Society" />
-              </Field>
-              <Field
-                label="Description"
-                hint="One line — shown on the club card."
-                htmlFor="club-desc"
-              >
-                <Textarea
-                  id="club-desc"
-                  rows={2}
-                  defaultValue="Weekly J2EE study sessions and hackathons."
-                />
-              </Field>
-              <Field label="Contact email" htmlFor="club-email">
-                <Input
-                  id="club-email"
-                  type="email"
-                  icon={<Mail size={16} />}
-                  defaultValue="java.society@uit.edu.mm"
-                />
-              </Field>
-              <Field label="Contact phone" htmlFor="club-phone">
-                <Input
-                  id="club-phone"
-                  type="tel"
-                  icon={<Phone size={16} />}
-                  defaultValue="+95 9 795 123 456"
-                />
-              </Field>
-            </div>
-          </Card>
+          <DetailsCard
+            title="Club profile"
+            subtitle="Shown to every student on the Clubs page."
+            photo={
+              <div className="grid size-16 shrink-0 place-items-center rounded-control border border-(--border-default) bg-gray-100">
+                <ImageIcon size={20} className="text-icon-muted" />
+              </div>
+            }
+            photoInput={
+              <div className="flex flex-col items-start gap-1.5">
+                {/* A native file input, visually hidden and driven by its own label —
+                    keeps the keyboard and screen-reader behaviour the browser gives free. */}
+                <label
+                  htmlFor="club-logo"
+                  className={buttonClasses({ variant: "secondary", size: "sm" })}
+                >
+                  <Upload size={16} />
+                  Choose file
+                </label>
+                <input id="club-logo" type="file" accept="image/*" className="sr-only" />
+                <span className="text-small text-muted">Square image, at least 256×256.</span>
+              </div>
+            }
+            details={[
+              { label: "Club name", value: "Java Society", required: true },
+              {
+                label: "Description",
+                value: "Weekly J2EE study sessions and hackathons.",
+                multiline: true,
+                hint: "One line — shown on the club card.",
+              },
+              {
+                label: "Contact email",
+                value: "java.society@uit.edu.mm",
+                type: "email",
+                icon: <Mail size={16} />,
+              },
+              {
+                label: "Contact phone",
+                value: "+95 9 795 123 456",
+                type: "tel",
+                icon: <Phone size={16} />,
+              },
+            ]}
+          />
 
           <Card>
             <CardHeader

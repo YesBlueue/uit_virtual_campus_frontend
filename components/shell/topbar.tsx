@@ -21,6 +21,7 @@ function IconButton({
       type="button"
       aria-label={label}
       onClick={onClick}
+      data-popover-trigger
       className="relative grid size-9 cursor-pointer place-items-center rounded-control text-icon-muted hover:bg-gray-50 hover:text-ink"
     >
       {children}
@@ -40,6 +41,7 @@ export function Topbar({
   search,
   collapsed,
   onMessages,
+  onNotifications,
   onProfile,
 }: {
   userInitials: string;
@@ -49,6 +51,7 @@ export function Topbar({
   /** Matches the rail's width so the teal column runs unbroken to the top corner. */
   collapsed?: boolean;
   onMessages?: () => void;
+  onNotifications?: () => void;
   onProfile: () => void;
 }) {
   return (
@@ -68,7 +71,7 @@ export function Topbar({
       <div className="flex h-full min-w-0 flex-1 items-center gap-4 border-b border-(--border-default) px-6">
         <div className="max-w-[420px] flex-1">{search}</div>
         <div className="ml-auto flex items-center gap-1">
-          <IconButton label="Notifications" count={notifications}>
+          <IconButton label="Notifications" count={notifications} onClick={onNotifications}>
             <Bell size={18} />
           </IconButton>
           <IconButton label="Messages" count={messages} onClick={onMessages}>
@@ -78,6 +81,7 @@ export function Topbar({
             type="button"
             aria-label="Open profile menu"
             onClick={onProfile}
+            data-popover-trigger
             className="ml-2 grid size-9 cursor-pointer place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
           >
             {userInitials}

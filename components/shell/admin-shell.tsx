@@ -6,13 +6,17 @@ import { LogOut, Search } from "lucide-react";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
 import { ProfileMenu } from "./profile-menu";
+import { NotificationMenu } from "./notification-menu";
 import { ADMIN_NAV } from "./nav-config";
 import { Input } from "@/components/ui/input";
+import { adminNotifications } from "@/lib/data";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  // One slot, so the two panels can never be open at the same time.
+  const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
+  const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   // Owned here so the topbar's teal corner block matches the rail's width.
   const [collapsed, setCollapsed] = useState(false);
 
@@ -23,20 +27,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-screen flex-col bg-gray-0">
       <Topbar
         userInitials="NN"
-        notifications={2}
+        notifications={adminNotifications.filter((n) => n.unread).length}
         messages={2}
         onMessages={() => router.push("/admin/messages")}
         collapsed={collapsed}
-        onProfile={() => setMenuOpen((v) => !v)}
+        onNotifications={() => toggle("notifications")}
+        onProfile={() => toggle("profile")}
         search={
           <Input icon={<Search size={16} />} placeholder="Search users, rooms or requests" />
         }
       />
-      {menuOpen && (
+      {menu === "notifications" && (
+        <NotificationMenu items={adminNotifications} onClose={() => setMenu(null)} />
+      )}
+      {menu === "profile" && (
         <ProfileMenu
           name="Daw Nwe Ni"
           role="Administrator · Registrar's Office"
-          onClose={() => setMenuOpen(false)}
+          profileHref="/admin/profile"
+          onClose={() => setMenu(null)}
           actions={[{ icon: LogOut, label: "Log out", onClick: () => router.push("/login") }]}
         />
       )}

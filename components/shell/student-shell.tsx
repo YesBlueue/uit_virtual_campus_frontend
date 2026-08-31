@@ -6,14 +6,17 @@ import { LogOut } from "lucide-react";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
 import { ProfileMenu } from "./profile-menu";
+import { NotificationMenu } from "./notification-menu";
 import { STUDENT_NAV } from "./nav-config";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
-import { rooms } from "@/lib/data";
+import { rooms, studentNotifications } from "@/lib/data";
 
 export function StudentShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
+  // One slot, so the two panels can never be open at the same time.
+  const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
+  const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   // Owned here so the topbar's teal corner block matches the rail's width.
   const [collapsed, setCollapsed] = useState(false);
 
@@ -24,18 +27,23 @@ export function StudentShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-screen flex-col bg-gray-0">
       <Topbar
         userInitials="TN"
-        notifications={3}
+        notifications={studentNotifications.filter((n) => n.unread).length}
         messages={2}
         collapsed={collapsed}
         onMessages={() => router.push("/student/messages")}
-        onProfile={() => setMenuOpen((v) => !v)}
+        onNotifications={() => toggle("notifications")}
+        onProfile={() => toggle("profile")}
         search={<SearchAutocomplete results={rooms} onSelect={() => router.push("/student/map")} />}
       />
-      {menuOpen && (
+      {menu === "notifications" && (
+        <NotificationMenu items={studentNotifications} onClose={() => setMenu(null)} />
+      )}
+      {menu === "profile" && (
         <ProfileMenu
           name="Thet Naing"
           role="Club Leader · CS-3A"
-          onClose={() => setMenuOpen(false)}
+          profileHref="/student/profile"
+          onClose={() => setMenu(null)}
           actions={[{ icon: LogOut, label: "Log out", onClick: () => router.push("/login") }]}
         />
       )}
