@@ -103,6 +103,49 @@ body {
   line-height: 22px;
 }
 
+/* Scrollbars, in the system's own greys. `scrollbar-color` inherits from the
+   root; `scrollbar-width` does not, so every scroll container has to opt in. */
+:root {
+  scrollbar-color: var(--color-gray-300) transparent;
+}
+
+* {
+  scrollbar-width: thin;
+}
+
+/* The dark rail needs a light thumb — grey on teal-900 disappears. */
+.on-dark {
+  scrollbar-color: color-mix(in srgb, white 30%, transparent) transparent;
+}
+
+/* Safari and Chrome < 121 ignore the two properties above, so the same look is
+   restated with the WebKit pseudo-elements. Delete once those drop off. */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-gray-300);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gray-400);
+}
+
+.on-dark::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, white 30%, transparent);
+}
+
+.on-dark::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, white 45%, transparent);
+}
+
 /* Flat focus ring, no transforms — per design system interaction spec */
 *:focus-visible {
   outline: 2px solid var(--color-brand-500);

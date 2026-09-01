@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 import type { Club } from "@/lib/data";
 
-export function ClubCard({ name, description, members, status }: Club) {
+export function ClubCard({ slug, name, description, members, status }: Club) {
   return (
     <article className="flex flex-col gap-3 rounded-card border border-(--border-default) bg-gray-0 p-4">
       <div className="grid h-24 place-items-center rounded-control bg-gray-100">
@@ -21,9 +22,12 @@ export function ClubCard({ name, description, members, status }: Club) {
           <Users size={14} className="text-icon-muted" />
           {members} members
         </span>
-        <Button variant="ghost" size="sm">
+        <Link
+          href={`/student/clubs/${slug}`}
+          className={buttonClasses({ variant: "ghost", size: "sm" })}
+        >
           View profile
-        </Button>
+        </Link>
       </div>
     </article>
   );

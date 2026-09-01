@@ -7,15 +7,19 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 export type Detail = {
   label: string;
-  value: string;
+  /** Nullable: most profile fields are optional, and absent is not the same as blank. */
+  value: string | null;
   /** Owned elsewhere — the registry, say. Stays text even while editing. */
   locked?: boolean;
   hint?: string;
   type?: "text" | "email" | "tel";
   multiline?: boolean;
+  /** Textarea height for a multiline field. */
+  rows?: number;
   icon?: ReactNode;
   required?: boolean;
 };
@@ -46,7 +50,7 @@ export function DetailsCard({
   photoInput?: ReactNode;
   note?: string;
 }) {
-  const initial = Object.fromEntries(details.map((d) => [d.label, d.value]));
+  const initial = Object.fromEntries(details.map((d) => [d.label, d.value ?? ""]));
   const [values, setValues] = useState(initial);
   // Edits live in a separate copy so Cancel is a discard, not an undo.
   const [draft, setDraft] = useState(initial);
@@ -109,7 +113,14 @@ export function DetailsCard({
               d.locked ? (
                 <div key={d.label}>
                   <span className="block text-small text-muted">{d.label}</span>
-                  <span className="block text-body text-heading">{values[d.label]}</span>
+                  <span
+                    className={cn(
+                      "block text-body",
+                      values[d.label] ? "text-heading" : "text-muted",
+                    )}
+                  >
+                    {values[d.label] || "Not set"}
+                  </span>
                 </div>
               ) : (
                 <Field
@@ -122,7 +133,7 @@ export function DetailsCard({
                   {d.multiline ? (
                     <Textarea
                       id={fieldId(d.label)}
-                      rows={2}
+                      rows={d.rows ?? 2}
                       value={draft[d.label]}
                       onChange={(e) => setDraft({ ...draft, [d.label]: e.target.value })}
                     />
@@ -144,7 +155,9 @@ export function DetailsCard({
             {details.map((d) => (
               <div key={d.label} className={d.multiline ? "sm:col-span-2" : undefined}>
                 <dt className="text-small text-muted">{d.label}</dt>
-                <dd className="text-body text-heading">{values[d.label] || "—"}</dd>
+                <dd className={cn("text-body", values[d.label] ? "text-heading" : "text-muted")}>
+                  {values[d.label] || "Not set"}
+                </dd>
               </div>
             ))}
           </dl>

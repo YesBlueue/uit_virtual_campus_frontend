@@ -29,7 +29,7 @@ export function Sidebar({
         collapsed ? "w-16" : "w-(--sidebar-w)",
       )}
     >
-      <div className="flex-1 overflow-x-hidden overflow-y-auto p-3">
+      <div className="on-dark flex-1 overflow-x-hidden overflow-y-auto p-3">
         {groups.map((group, i) => (
           <div key={group.section} className={i > 0 ? "mt-5" : undefined}>
             {/* Collapsed: section names won't fit, so a rule carries the grouping instead. */}

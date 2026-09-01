@@ -50,18 +50,78 @@ export const reservations: Reservation[] = [
   { room: "Networking Lab (305)", slot: "Mon 18 Aug · 16:00–17:00", purpose: "Lab revision", status: "success", label: "Approved" },
 ];
 
+/** Gallery capacity, shared by the club editor and the public profile. */
+export const CLUB_GALLERY_SLOTS = 12;
+
 export type Club = {
+  slug: string;
   name: string;
+  /** One line, for the card. */
   description: string;
+  /** The full write-up, for the club's own page. */
+  about: string;
+  leader: string;
+  email: string;
+  phone: string;
   members: number;
   status: string;
+  /** Filled gallery slots; the rest render as empty placeholders. */
+  gallery: number;
 };
 
 export const clubs: Club[] = [
-  { name: "Java Society", description: "Weekly J2EE study sessions and hackathons.", members: 64, status: "Approved" },
-  { name: "UIT Robotics", description: "Builds line-follower and drone projects.", members: 41, status: "Approved" },
-  { name: "Photography Club", description: "Campus photo walks every other Saturday.", members: 28, status: "Approved" },
-  { name: "Debate Circle", description: "Bilingual debate practice, Burmese and English.", members: 19, status: "Pending" },
+  {
+    slug: "java-society",
+    name: "Java Society",
+    description: "Weekly J2EE study sessions and hackathons.",
+    about:
+      "Java Society runs weekly J2EE study sessions, mentors first-year students through their first web application, and organises the annual campus hackathon. Sessions are open to every section and assume no prior Java experience.",
+    leader: "Thet Naing",
+    email: "java.society@uit.edu.mm",
+    phone: "+95 9 795 123 456",
+    members: 64,
+    status: "Approved",
+    gallery: 4,
+  },
+  {
+    slug: "uit-robotics",
+    name: "UIT Robotics",
+    description: "Builds line-follower and drone projects.",
+    about:
+      "UIT Robotics builds line-follower robots, quadcopters and sensor rigs, and enters the national student robotics competition each year. The workshop in Building B is open on Wednesday and Saturday afternoons.",
+    leader: "Su Myat",
+    email: "uit.robotics@uit.edu.mm",
+    phone: "+95 9 250 884 013",
+    members: 41,
+    status: "Approved",
+    gallery: 6,
+  },
+  {
+    slug: "photography-club",
+    name: "Photography Club",
+    description: "Campus photo walks every other Saturday.",
+    about:
+      "The Photography Club runs campus photo walks every other Saturday, monthly print critiques, and covers university events for the student archive. Members may borrow the club's two lenses.",
+    leader: "Hnin Wai",
+    email: "photo.club@uit.edu.mm",
+    phone: "+95 9 421 007 552",
+    members: 28,
+    status: "Approved",
+    gallery: 9,
+  },
+  {
+    slug: "debate-circle",
+    name: "Debate Circle",
+    description: "Bilingual debate practice, Burmese and English.",
+    about:
+      "Debate Circle practises British Parliamentary format in both Burmese and English, with a beginners' session before each main round. The club is awaiting approval from the registrar's office.",
+    leader: "Aye Chan",
+    email: "debate.circle@uit.edu.mm",
+    phone: "+95 9 688 314 220",
+    members: 19,
+    status: "Pending",
+    gallery: 0,
+  },
 ];
 
 export type CampusEvent = {
@@ -177,21 +237,23 @@ export const adminEvents: AdminEventRow[] = [
 
 /* -------------------------------- club leader ------------------------------- */
 
-export type ClubMember = { name: string; year: string; role: "Leader" | "Officer" | "Member" };
+export type ClubMember = {
+  name: string;
+  /** Spelled out — "1st" reads as a rank, not a year of study. */
+  year: "First" | "Second" | "Third";
+  /** Exactly one Leader per club; everyone else is a Member. */
+  role: "Leader" | "Member";
+};
 
 export const clubMembers: ClubMember[] = [
-  { name: "Thet Naing", year: "3rd", role: "Leader" },
-  { name: "Aye Chan", year: "3rd", role: "Officer" },
-  { name: "Su Myat", year: "2nd", role: "Officer" },
-  { name: "Kyaw Zin", year: "2nd", role: "Member" },
-  { name: "Hnin Wai", year: "1st", role: "Member" },
-  { name: "Zin Ko Ko", year: "3rd", role: "Member" },
-  { name: "May Thu", year: "2nd", role: "Member" },
-  { name: "Nyi Nyi Lwin", year: "1st", role: "Member" },
-  { name: "Ei Phyu", year: "3rd", role: "Member" },
-  { name: "Wai Yan", year: "1st", role: "Member" },
-  { name: "Thiri Aung", year: "2nd", role: "Member" },
-  { name: "Ko Ko Naing", year: "3rd", role: "Member" },
+  { name: "Thet Naing", year: "Third", role: "Leader" },
+  { name: "Aye Chan", year: "Third", role: "Member" },
+  { name: "Su Myat", year: "Second", role: "Member" },
+  { name: "Kyaw Zin", year: "Second", role: "Member" },
+  { name: "Hnin Wai", year: "First", role: "Member" },
+  { name: "Zin Ko Ko", year: "Third", role: "Member" },
+  { name: "May Thu", year: "Second", role: "Member" },
+  { name: "Nyi Nyi Lwin", year: "First", role: "Member" },
 ];
 
 /** A club's own events — mirrors the rooms the club has booked in `reservations`. */
@@ -199,15 +261,14 @@ export type ClubEvent = {
   title: string;
   when: string;
   where: string;
-  going: number;
   tone: Tone;
   label: string;
 };
 
 export const clubEvents: ClubEvent[] = [
-  { title: "J2EE study session", when: "Tue 2 Sep · 14:00", where: "K-Lab (422)", going: 18, tone: "warning", label: "Room pending" },
-  { title: "Club orientation", when: "Wed 3 Sep · 09:00", where: "Lecture Hall 1", going: 42, tone: "success", label: "Confirmed" },
-  { title: "Open Source Day booth", when: "Fri 12 Sep · 14:00", where: "Multipurpose Hall", going: 26, tone: "info", label: "Published" },
+  { title: "J2EE study session", when: "Tue 2 Sep · 14:00", where: "K-Lab (422)", tone: "warning", label: "Room pending" },
+  { title: "Club orientation", when: "Wed 3 Sep · 09:00", where: "Lecture Hall 1", tone: "success", label: "Confirmed" },
+  { title: "Open Source Day booth", when: "Fri 12 Sep · 14:00", where: "Multipurpose Hall", tone: "info", label: "Published" },
 ];
 
 /* ------------------------------- notifications ------------------------------ */

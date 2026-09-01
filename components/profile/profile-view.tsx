@@ -1,11 +1,9 @@
 import { Upload } from "lucide-react";
-import { DetailsCard } from "@/components/details-card";
+import { DetailsCard, type Detail } from "@/components/details-card";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-
-export type ProfileRecord = { label: string; value: string };
 
 /**
  * Account settings, shared by the student and admin consoles — the fields the
@@ -13,13 +11,11 @@ export type ProfileRecord = { label: string; value: string };
  */
 export function ProfileView({
   initials,
-  records,
-  phone,
+  fields,
 }: {
   initials: string;
-  /** Registry-owned fields. Text, never inputs — the user cannot change them here. */
-  records: ProfileRecord[];
-  phone: string;
+  /** Mark the registry-owned ones `locked`; the rest are editable and may be null. */
+  fields: Detail[];
 }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -45,16 +41,8 @@ export function ProfileView({
             <span className="text-small text-muted">JPG or PNG, at least 200×200.</span>
           </div>
         }
-        details={[
-          ...records.map((r) => ({ ...r, locked: true })),
-          {
-            label: "Contact phone",
-            value: phone,
-            type: "tel" as const,
-            hint: "Used for reservation and event reminders.",
-          },
-        ]}
-        note="Name, ID and section come from the registrar's records — contact the registry office to correct them."
+        details={fields}
+        note="Name, university email and ID come from the registrar's records — contact the registry office to correct them."
       />
 
       {/* Not read-first: a password form never displays current state, so there

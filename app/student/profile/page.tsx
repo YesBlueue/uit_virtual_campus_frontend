@@ -11,15 +11,20 @@ export default function StudentProfilePage() {
       />
       <ProfileView
         initials="TN"
-        records={[
-          { label: "Full name", value: "Thet Naing" },
-          { label: "University email", value: "thet.naing@uit.edu.mm" },
-          { label: "Student ID", value: "UIT-2022-0431" },
+        fields={[
+          { label: "Full name", value: "Thet Naing", locked: true },
+          { label: "University email", value: "thet.naing@uit.edu.mm", locked: true },
+          { label: "Student ID", value: "UIT-2022-0431", locked: true },
           { label: "Section", value: "CS-3A" },
           { label: "Programme", value: "B.C.Sc. (Computer Science)" },
-          { label: "Enrolled", value: "2022 – 2026" },
+          { label: "Year", value: "3rd year" },
+          {
+            label: "Contact phone",
+            value: "+95 9 795 431 200",
+            type: "tel",
+            hint: "Used for reservation and event reminders.",
+          },
         ]}
-        phone="+95 9 795 431 200"
       />
     </div>
   );
