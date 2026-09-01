@@ -5,12 +5,15 @@ export function Field({
   htmlFor,
   required,
   hint,
+  error,
   children,
 }: {
   label: string;
   htmlFor?: string;
   required?: boolean;
   hint?: string;
+  /** Replaces the hint when set. Announced on change, so it reaches screen readers. */
+  error?: string;
   children: ReactNode;
 }) {
   return (
@@ -20,7 +23,13 @@ export function Field({
         {required && <span className="ml-0.5 text-error">*</span>}
       </label>
       {children}
-      {hint && <span className="text-small text-muted">{hint}</span>}
+      {error ? (
+        <span id={htmlFor && `${htmlFor}-error`} role="alert" className="text-small text-error">
+          {error}
+        </span>
+      ) : (
+        hint && <span className="text-small text-muted">{hint}</span>
+      )}
     </div>
   );
 }

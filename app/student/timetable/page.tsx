@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Table } from "@/components/ui/table";
-import { timetable, type ClassSlot } from "@/lib/data";
+import { SECTIONS, timetable, type ClassSlot } from "@/lib/data";
 
 export default function TimetablePage() {
   const [q, setQ] = useState("");
@@ -36,7 +36,7 @@ export default function TimetablePage() {
             />
           </Field>
           <Field label="Section">
-            <Select options={["CS-3A", "CS-3B", "CT-2A"]} />
+            <Select options={SECTIONS} />
           </Field>
           <Field label="Day">
             <Select options={["Tuesday", "Wednesday", "Thursday"]} />

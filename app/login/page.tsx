@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -63,6 +64,13 @@ export default function LoginPage() {
         <Button type="submit" size="lg" fullWidth>
           Sign in
         </Button>
+        {/* Students only — staff accounts come from the registrar. */}
+        <p className="text-center text-small text-muted">
+          New student?{" "}
+          <Link href="/signup" className="font-medium text-brand-500 hover:underline">
+            Create an account
+          </Link>
+        </p>
       </form>
     </div>
   );

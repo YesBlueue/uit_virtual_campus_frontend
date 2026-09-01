@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, Plus } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
+import { Greeting, TodayDate } from "@/components/greeting";
 import { StatCard } from "@/components/stat-card";
 import { EventCard } from "@/components/event-card";
 import { Badge } from "@/components/ui/badge";
@@ -26,8 +27,8 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         breadcrumb={["Home", "Dashboard"]}
-        title="Good morning, Thet Naing"
-        description="Tuesday, 2 September · Semester 2, week 6"
+        title={<Greeting name="Thet Naing" />}
+        description={<TodayDate suffix="Semester 2, week 6" />}
         actions={
           <Link href="/student/reservations" className={buttonClasses()}>
             <Plus size={16} />

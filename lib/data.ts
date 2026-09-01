@@ -4,6 +4,13 @@
 export type Tone = "brand" | "neutral" | "success" | "warning" | "error" | "info";
 export type RoomStatus = "available" | "occupied" | "reserved";
 
+/* -------------------------- academic reference data ------------------------- */
+// Guesses from the existing mock records — correct these against the real
+// prospectus. They come from the registry API once the backend is up.
+export const SECTIONS = ["CS-3A", "CS-3B", "CT-2A"];
+export const PROGRAMMES = ["B.C.Sc. (Computer Science)", "B.C.Tech. (Computer Technology)"];
+export const YEARS = ["First", "Second", "Third", "Fourth", "Fifth"];
+
 export type Room = {
   name: string;
   code: string;

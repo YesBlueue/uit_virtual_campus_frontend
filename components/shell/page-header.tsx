@@ -9,10 +9,11 @@ export function PageHeader({
   actions,
 }: {
   breadcrumb?: string[];
-  title: string;
+  /** ReactNode so a page can pass a live value, e.g. the clock-based greeting. */
+  title: ReactNode;
   /** Status that belongs to the thing itself, e.g. an "Approved" badge beside its name. */
   meta?: ReactNode;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
