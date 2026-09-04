@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* public/ holds static assets, never template files with utility classes —
+   excluding it from automatic content scanning is always correct. It's also
+   load-bearing: the oxide scanner reads unrecognized binary files (e.g. our
+   .glb model) as text during scanning, and on this box that crashes the whole
+   dev server with a multi-gigabyte allocation panic. */
+@source not "../public";
+
 /* ------------------------------------------------------------------
    Virtual UIT Campus Design System — tokens
    Teal #017E8B primary ramp, cool-tinted gray ramp, 4px spacing grid.

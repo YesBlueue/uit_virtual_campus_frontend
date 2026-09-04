@@ -1,14 +1,32 @@
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { Minus, Plus, Locate } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Room, RoomStatus } from "@/lib/data";
 
-/**
- * Stands in for the Three.js 3D campus model (week 7 of the plan).
- * Keeps the same box + overlay slots so swapping in the real canvas later
- * touches only this file.
- */
+// The 4.7MB model and three.js itself have no business in the server bundle —
+// ssr:false is only legal because this file is already a Client Component.
+const CampusScene = dynamic(() => import("./campus-scene").then((m) => m.CampusScene), {
+  ssr: false,
+  loading: () => <MapLoadingGrid />,
+});
+
+function MapLoadingGrid() {
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-0 opacity-60"
+      style={{
+        backgroundImage:
+          "linear-gradient(to right, var(--color-gray-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-gray-200) 1px, transparent 1px)",
+        backgroundSize: "40px 40px",
+      }}
+    />
+  );
+}
+
+/** The box + overlay-slot contract every overlay child (search, controls, legend, popover) anchors to. */
 export function MapPlaceholder({
   height = 460,
   children,
@@ -21,19 +39,9 @@ export function MapPlaceholder({
       style={{ height }}
       className="relative overflow-hidden rounded-card border border-(--border-default) bg-gray-100"
     >
-      {/* Grid suggests the campus footprint until the 3D model is wired up. */}
-      <div
-        aria-hidden
-        className="absolute inset-0 opacity-60"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--color-gray-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-gray-200) 1px, transparent 1px)",
-          backgroundSize: "40px 40px",
-        }}
-      />
-      <span className="absolute inset-0 grid place-items-center text-small text-muted">
-        3D campus model renders here
-      </span>
+      <div className="absolute inset-0">
+        <CampusScene />
+      </div>
       {children}
     </div>
   );
