@@ -1,33 +1,50 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
+import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Tabs } from "@/components/ui/tabs";
-
-const PERSONA = {
-  student: { email: "thet.naing@uit.edu.mm", href: "/student/dashboard" },
-  admin: { email: "nwe.ni@uit.edu.mm", href: "/admin/approvals" },
-} as const;
+import { getPostLoginPath } from "@/lib/auth/routing";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [role, setRole] = useState<keyof typeof PERSONA>("student");
-  const [email, setEmail] = useState<string>(PERSONA.student.email);
+  const { user, loading, isAuthenticated, login, bootstrapError } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const selectRole = (r: string) => {
-    const next = r as keyof typeof PERSONA;
-    setRole(next);
-    setEmail(PERSONA[next].email);
-  };
+  useEffect(() => {
+    if (!loading && isAuthenticated && user) {
+      router.replace(getPostLoginPath(user));
+    }
+  }, [isAuthenticated, loading, router, user]);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    router.push(PERSONA[role].href);
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const currentUser = await login(email, password);
+      router.replace(getPostLoginPath(currentUser));
+    } catch (err) {
+      if (err instanceof AuthFlowError && err.code === "CAMPUS_PROFILE_MISSING") {
+        setError("Your authentication account exists, but your campus profile is not configured.");
+      } else if (err instanceof AuthFlowError && err.code === "SESSION_FAILED") {
+        setError("Your session could not be verified. Please sign in again.");
+      } else if (err instanceof AuthFlowError && err.code === "INVALID_CREDENTIALS") {
+        setError("Invalid email or password.");
+      } else {
+        setError("We could not sign you in. Please try again.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -41,14 +58,11 @@ export default function LoginPage() {
           <h1 className="text-h2 font-semibold text-heading">Sign in</h1>
           <p className="mt-1 text-body text-muted">Use your UIT account to continue.</p>
         </div>
-        <Tabs
-          activeId={role}
-          onSelect={selectRole}
-          tabs={[
-            { id: "student", label: "Student" },
-            { id: "admin", label: "Administrator" },
-          ]}
-        />
+        {(error || bootstrapError) && (
+          <Alert tone="error" title="Sign in failed">
+            {error ?? bootstrapError}
+          </Alert>
+        )}
         <Field label="Email" htmlFor="login-email">
           <Input
             id="login-email"
@@ -56,21 +70,24 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@uit.edu.mm"
+            autoComplete="email"
+            required
           />
         </Field>
         <Field label="Password" htmlFor="login-pw">
-          <Input id="login-pw" type="password" defaultValue="password" placeholder="Password" />
+          <Input
+            id="login-pw"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            autoComplete="current-password"
+            required
+          />
         </Field>
-        <Button type="submit" size="lg" fullWidth>
-          Sign in
+        <Button type="submit" size="lg" fullWidth disabled={submitting || loading}>
+          {submitting ? "Signing in..." : "Sign in"}
         </Button>
-        {/* Students only — staff accounts come from the registrar. */}
-        <p className="text-center text-small text-muted">
-          New student?{" "}
-          <Link href="/signup" className="font-medium text-brand-500 hover:underline">
-            Create an account
-          </Link>
-        </p>
       </form>
     </div>
   );

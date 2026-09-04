@@ -1,31 +1,40 @@
-import { CalendarClock, MapPin } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, ImageIcon, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { CampusEvent } from "@/lib/data";
+import { buttonClasses } from "@/components/ui/button";
+import { eventContextLabel, formatEventDateTimeRange } from "@/lib/events";
+import type { Event } from "@/lib/types/events";
 
-export function EventCard({ title, when, location, today, description }: CampusEvent) {
+export function EventCard({ event }: { event: Event }) {
   return (
-    <article className="flex flex-col gap-3 rounded-card border border-(--border-default) bg-gray-0 p-4">
-      {/* Placeholder thumbnail slot — no real images in the design system yet. */}
-      <div className="grid h-24 place-items-center rounded-control bg-gray-100">
-        <CalendarClock size={20} className="text-icon-muted" />
+    <article className="overflow-hidden rounded-card border border-(--border-default) bg-gray-0">
+      <div className="grid aspect-video place-items-center bg-gray-100">
+        {event.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={event.imageUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <ImageIcon size={20} className="text-icon-muted" />
+        )}
       </div>
-      <div>
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-h3 font-semibold text-heading">{title}</h3>
-          {today && <Badge tone="brand">Today</Badge>}
+      <div className="p-4">
+        <div className="mb-2">
+          <Badge tone={event.clubId ? "brand" : "info"}>{eventContextLabel(event)}</Badge>
         </div>
-        {description && <p className="mt-1 text-body text-muted">{description}</p>}
-      </div>
-      <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-small text-muted">
-        <span className="flex items-center gap-1.5">
-          <CalendarClock size={14} className="text-icon-muted" />
-          {when}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <MapPin size={14} className="text-icon-muted" />
-          {location}
-        </span>
+        <h3 className="text-h3 font-semibold text-heading">{event.title}</h3>
+        <div className="mt-2 flex items-start gap-2 text-small text-muted">
+          <CalendarClock size={14} className="mt-0.5 shrink-0 text-icon-muted" />
+          <span>{formatEventDateTimeRange(event)}</span>
+        </div>
+        <div className="mt-1 flex items-start gap-2 text-small text-muted">
+          <MapPin size={14} className="mt-0.5 shrink-0 text-icon-muted" />
+          <span>{event.location ?? "Location not set"}</span>
+        </div>
+        {event.description && <p className="mt-3 line-clamp-2 text-body text-muted">{event.description}</p>}
+        <Link href={`/student/events/${event.eventId}`} className={buttonClasses({ variant: "ghost", size: "sm", className: "mt-3" })}>
+          View details
+        </Link>
       </div>
     </article>
   );
 }
+

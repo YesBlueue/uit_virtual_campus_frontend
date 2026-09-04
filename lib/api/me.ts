@@ -1,0 +1,63 @@
+"use client";
+
+import { apiFetch } from "@/lib/api/client";
+
+export type AppRole = "STUDENT" | "CLUB_LEADER" | "ADMIN";
+
+export type AcademicGroupType = "SECTION" | "MAJOR";
+
+export interface AcademicGroup {
+  groupId: number;
+  year: number;
+  groupType: AcademicGroupType;
+  sectionName: string | null;
+  department: string | null;
+  major: string | null;
+}
+
+export interface StudentProfile {
+  studentNumber: string;
+  department: string | null;
+  programme: string | null;
+  year: number | null;
+  academicGroup: AcademicGroup | null;
+}
+
+export interface StaffProfile {
+  employeeNumber: string | null;
+  department: string | null;
+  position: string | null;
+}
+
+export interface CurrentUser {
+  userId: string;
+  email: string;
+  fullName: string;
+  profileImage: string | null;
+  phone: string | null;
+  roles: AppRole[];
+  studentProfile?: StudentProfile | null;
+  staffProfile?: StaffProfile | null;
+}
+
+export interface StudentOnboardingRequest {
+  fullName: string;
+  studentNumber: string;
+  academicGroupId: number;
+  phone?: string | null;
+}
+
+export function getCurrentUser(accessToken?: string): Promise<CurrentUser> {
+  return apiFetch<CurrentUser>("/api/me", { method: "GET", accessToken });
+}
+
+export function completeStudentOnboarding(
+  request: StudentOnboardingRequest,
+  accessToken?: string,
+): Promise<CurrentUser> {
+  return apiFetch<CurrentUser>("/api/me/student-profile", {
+    method: "POST",
+    body: { ...request },
+    accessToken,
+  });
+}

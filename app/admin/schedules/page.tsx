@@ -1,85 +1,547 @@
-import { Plus, Upload } from "lucide-react";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { getAcademicGroups, getRooms } from "@/lib/api/campus";
+import {
+  createCourseOffering,
+  createSchedule,
+  deleteSchedule,
+  getCourseOfferings,
+  getSchedules,
+  getSemesters,
+  getSubjects,
+  updateSchedule,
+} from "@/lib/api/timetable";
+import { ApiError } from "@/lib/api/client";
+import { formatAcademicGroup } from "@/lib/academic-groups";
+import { formatScheduleRange, ISO_WEEKDAYS, isoWeekdayName, roomLabel, sortSchedules } from "@/lib/timetable";
+import { UIT_PERIODS } from "@/lib/time";
+import type { AcademicGroup } from "@/lib/api/me";
+import type { Room } from "@/lib/types/campus";
+import { roomDisplayName } from "@/lib/types/campus";
+import type { CourseOffering, Schedule, Semester, Subject } from "@/lib/types/timetable";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
-import { schedules, type ScheduleRow } from "@/lib/data";
+
+type ScheduleRow = Record<string, unknown> & {
+  id: number;
+  subject: string;
+  group: string;
+  room: string;
+  day: string;
+  time: string;
+  schedule: Schedule;
+};
+
+type Draft = {
+  semesterId: string;
+  academicGroupId: string;
+  subjectId: string;
+  roomId: string;
+  dayOfWeek: string;
+  periodId: string;
+  startTime: string;
+  endTime: string;
+};
+
+const emptyDraft: Draft = {
+  semesterId: "",
+  academicGroupId: "",
+  subjectId: "",
+  roomId: "",
+  dayOfWeek: "1",
+  periodId: "1",
+  startTime: "08:30",
+  endTime: "09:30",
+};
 
 export default function SchedulesPage() {
+  const [semesters, setSemesters] = useState<Semester[]>([]);
+  const [academicGroups, setAcademicGroups] = useState<AcademicGroup[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [offerings, setOfferings] = useState<CourseOffering[]>([]);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [filters, setFilters] = useState({ semesterId: "", academicGroupId: "" });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Schedule | null>(null);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const selectedFilters = {
+    semesterId: filters.semesterId ? Number(filters.semesterId) : undefined,
+    academicGroupId: filters.academicGroupId ? Number(filters.academicGroupId) : undefined,
+  };
+
+  const loadPageData = () => {
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      getSemesters(),
+      getAcademicGroups(),
+      getSubjects(),
+      getRooms(),
+      getCourseOfferings(),
+      getSchedules(selectedFilters),
+    ])
+      .then(([semesterData, groupData, subjectData, roomData, offeringData, scheduleData]) => {
+        setSemesters(semesterData);
+        setAcademicGroups(groupData);
+        setSubjects(subjectData);
+        setRooms(roomData);
+        setOfferings(offeringData);
+        setSchedules([...scheduleData].sort(sortSchedules));
+      })
+      .catch((err) => {
+        setSchedules([]);
+        setError(scheduleErrorMessage(err));
+      })
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    let mounted = true;
+
+    Promise.all([getSemesters(), getAcademicGroups(), getSubjects(), getRooms(), getCourseOfferings(), getSchedules()])
+      .then(([semesterData, groupData, subjectData, roomData, offeringData, scheduleData]) => {
+        if (!mounted) return;
+        setSemesters(semesterData);
+        setAcademicGroups(groupData);
+        setSubjects(subjectData);
+        setRooms(roomData);
+        setOfferings(offeringData);
+        setSchedules([...scheduleData].sort(sortSchedules));
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setSchedules([]);
+        setError(scheduleErrorMessage(err));
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filteredOfferings = useMemo(
+    () =>
+      offerings.filter(
+        (offering) =>
+          (!filters.semesterId || offering.semesterId === Number(filters.semesterId)) &&
+          (!filters.academicGroupId || offering.academicGroup.groupId === Number(filters.academicGroupId)),
+      ),
+    [filters, offerings],
+  );
+
+  const rows: ScheduleRow[] = schedules.map((schedule) => ({
+    id: schedule.scheduleId,
+    subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
+    group: formatAcademicGroup(schedule.academicGroup),
+    room: roomLabel(schedule),
+    day: isoWeekdayName(schedule.dayOfWeek),
+    time: formatScheduleRange(schedule),
+    schedule,
+  }));
+
+  const applyFilters = () => {
+    setLoading(true);
+    setError(null);
+    getSchedules(selectedFilters)
+      .then((data) => setSchedules([...data].sort(sortSchedules)))
+      .catch((err) => {
+        setSchedules([]);
+        setError(scheduleErrorMessage(err));
+      })
+      .finally(() => setLoading(false));
+  };
+
+  const startCreate = () => {
+    setEditing(null);
+    setDraft({
+      ...emptyDraft,
+      semesterId: filters.semesterId || semesters[0]?.semesterId.toString() || "",
+      academicGroupId: filters.academicGroupId || academicGroups[0]?.groupId.toString() || "",
+      subjectId: subjects[0]?.subjectId.toString() || "",
+      roomId: rooms[0]?.roomId.toString() || "",
+    });
+    setOpen(true);
+  };
+
+  const startEdit = (schedule: Schedule) => {
+    const period = UIT_PERIODS.find(
+      (item) => item.startTime === schedule.startTime.slice(0, 5) && item.endTime === schedule.endTime.slice(0, 5),
+    );
+    setEditing(schedule);
+    setDraft({
+      semesterId: String(schedule.semesterId),
+      academicGroupId: String(schedule.academicGroup.groupId),
+      subjectId: String(schedule.subjectId),
+      roomId: String(schedule.roomId),
+      dayOfWeek: String(schedule.dayOfWeek),
+      periodId: period?.id ?? "custom",
+      startTime: schedule.startTime.slice(0, 5),
+      endTime: schedule.endTime.slice(0, 5),
+    });
+    setOpen(true);
+  };
+
+  const updateDraft = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  const selectPeriod = (periodId: string) => {
+    const period = UIT_PERIODS.find((item) => item.id === periodId);
+    updateDraft({
+      periodId,
+      ...(period ? { startTime: period.startTime, endTime: period.endTime } : {}),
+    });
+  };
+
+  const saveSchedule = async () => {
+    const validation = validateDraft(draft);
+    if (validation) {
+      setNotice({ tone: "error", text: validation });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const offering = await ensureOffering(draft, offerings);
+      const saved = editing
+        ? await updateSchedule(editing.scheduleId, {
+            offeringId: offering.offeringId,
+            roomId: Number(draft.roomId),
+            dayOfWeek: Number(draft.dayOfWeek),
+            startTime: draft.startTime,
+            endTime: draft.endTime,
+          })
+        : await createSchedule({
+            offeringId: offering.offeringId,
+            roomId: Number(draft.roomId),
+            dayOfWeek: Number(draft.dayOfWeek),
+            startTime: draft.startTime,
+            endTime: draft.endTime,
+          });
+      setOfferings((current) =>
+        current.some((item) => item.offeringId === offering.offeringId) ? current : [...current, offering],
+      );
+      setSchedules((current) => {
+        const withoutSaved = current.filter((item) => item.scheduleId !== saved.scheduleId);
+        return [...withoutSaved, saved].sort(sortSchedules);
+      });
+      setOpen(false);
+      setEditing(null);
+      setNotice({ tone: "success", text: editing ? "Schedule updated." : "Schedule created." });
+    } catch (err) {
+      setNotice({ tone: "error", text: scheduleErrorMessage(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeSchedule = (schedule: Schedule) => {
+    if (!window.confirm(`Delete ${schedule.subjectCode} ${formatScheduleRange(schedule)}?`)) return;
+    setDeletingId(schedule.scheduleId);
+    deleteSchedule(schedule.scheduleId)
+      .then(() => {
+        setSchedules((current) => current.filter((item) => item.scheduleId !== schedule.scheduleId));
+        setNotice({ tone: "info", text: "Schedule deleted." });
+      })
+      .catch((err) => setNotice({ tone: "error", text: scheduleErrorMessage(err) }))
+      .finally(() => setDeletingId(null));
+  };
+
   return (
     <div>
       <PageHeader
         breadcrumb={["Admin", "Schedules"]}
         title="Schedules"
-        description="Timetables drive room availability on the campus map — editing a slot changes what students see there."
+        description="Manage timetable entries by semester, academic group, subject, room, day and local UIT period."
         actions={
-          <>
-            <Button variant="secondary" iconLeft={<Upload size={16} />}>
-              Import CSV
-            </Button>
-            <Button iconLeft={<Plus size={16} />}>Add class</Button>
-          </>
+          <Button iconLeft={<Plus size={16} />} onClick={startCreate}>
+            Add class
+          </Button>
         }
       />
 
-      <Alert tone="info" title="Availability is derived" className="mb-6">
-        A room shows as occupied whenever a scheduled class covers the current time. Reservations
-        layer on top as reserved.
+      <Alert tone="info" title="Local timetable times" className="mb-6">
+        Schedules use Myanmar wall-clock time. The six official periods are provided below without UTC conversion.
       </Alert>
 
+      {notice && (
+        <div className="mb-4">
+          <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Alert>
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-4">
+          <Alert tone="error">
+            <div className="flex items-center justify-between gap-3">
+              <span>{error}</span>
+              <Button size="sm" variant="secondary" iconLeft={<RefreshCw size={16} />} onClick={loadPageData}>
+                Retry
+              </Button>
+            </div>
+          </Alert>
+        </div>
+      )}
+
       <Card padding={16} className="mb-4">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
           <Field label="Semester">
-            <Select options={["Semester 2 · 2026", "Semester 1 · 2026"]} />
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={filters.semesterId}
+              onChange={(event) => setFilters((current) => ({ ...current, semesterId: event.target.value }))}
+            >
+              <option value="">All semesters</option>
+              {semesters.map((semester) => (
+                <option key={semester.semesterId} value={semester.semesterId}>
+                  {semester.name}
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Section">
-            <Select options={["CS-3A", "CS-3B", "CT-2A"]} />
+          <Field label="Academic group">
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={filters.academicGroupId}
+              onChange={(event) => setFilters((current) => ({ ...current, academicGroupId: event.target.value }))}
+            >
+              <option value="">All academic groups</option>
+              {academicGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>
+                  {formatAcademicGroup(group)}
+                </option>
+              ))}
+            </select>
           </Field>
-          <Field label="Day">
-            <Select options={["Tuesday", "Wednesday"]} />
-          </Field>
+          <Button variant="secondary" iconLeft={<RefreshCw size={16} />} onClick={applyFilters}>
+            Apply
+          </Button>
         </div>
       </Card>
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        {UIT_PERIODS.map((period) => (
+          <Badge key={period.id} tone="neutral">
+            {period.label}: {period.startTime}-{period.endTime}
+          </Badge>
+        ))}
+      </div>
+
       <Table<ScheduleRow>
-        rows={schedules}
+        rows={rows}
+        empty={loading ? "Loading schedules..." : "No schedules found."}
         columns={[
-          { key: "code", header: "Code", width: 90 },
           { key: "subject", header: "Subject" },
-          { key: "section", header: "Section", width: 90 },
-          { key: "room", header: "Classroom" },
-          { key: "slot", header: "Slot" },
-          {
-            key: "st",
-            header: "Room now",
-            render: (r) =>
-              r.room.includes("422") ? (
-                <Badge tone="warning" dot>
-                  Reserved
-                </Badge>
-              ) : (
-                <Badge tone="success" dot>
-                  Available
-                </Badge>
-              ),
-          },
+          { key: "group", header: "Academic group" },
+          { key: "room", header: "Room" },
+          { key: "day", header: "Day", width: 120 },
+          { key: "time", header: "Time", width: 140 },
           {
             key: "act",
             header: "",
             align: "right",
-            width: 90,
-            render: () => (
-              <Button size="sm" variant="ghost">
-                Edit
-              </Button>
+            width: 190,
+            render: (row) => (
+              <span className="inline-flex justify-end gap-2">
+                <Button size="sm" variant="secondary" iconLeft={<Pencil size={14} />} onClick={() => startEdit(row.schedule)}>
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  iconLeft={<Trash2 size={14} />}
+                  disabled={deletingId === row.id}
+                  onClick={() => removeSchedule(row.schedule)}
+                >
+                  Delete
+                </Button>
+              </span>
             ),
           },
         ]}
       />
+
+      <Modal
+        open={open}
+        title={editing ? "Edit schedule" : "Add class"}
+        description="Choose an existing or new semester/group/subject offering, then schedule it into a room."
+        onClose={() => setOpen(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button disabled={saving} onClick={saveSchedule}>
+              {editing ? "Save" : "Create"}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 pb-2">
+          <Field label="Semester" required>
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={draft.semesterId}
+              onChange={(event) => updateDraft({ semesterId: event.target.value })}
+            >
+              <option value="">Choose semester</option>
+              {semesters.map((semester) => (
+                <option key={semester.semesterId} value={semester.semesterId}>
+                  {semester.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Academic group" required>
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={draft.academicGroupId}
+              onChange={(event) => updateDraft({ academicGroupId: event.target.value })}
+            >
+              <option value="">Choose academic group</option>
+              {academicGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>
+                  {formatAcademicGroup(group)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Subject" required>
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={draft.subjectId}
+              onChange={(event) => updateDraft({ subjectId: event.target.value })}
+            >
+              <option value="">Choose subject</option>
+              {subjects.map((subject) => (
+                <option key={subject.subjectId} value={subject.subjectId}>
+                  {subject.subjectCode} - {subject.subjectName}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Room" required>
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={draft.roomId}
+              onChange={(event) => updateDraft({ roomId: event.target.value })}
+            >
+              <option value="">Choose room</option>
+              {rooms.map((room) => (
+                <option key={room.roomId} value={room.roomId}>
+                  {room.roomNumber} - {roomDisplayName(room)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Day" required>
+              <select
+                className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+                value={draft.dayOfWeek}
+                onChange={(event) => updateDraft({ dayOfWeek: event.target.value })}
+              >
+                {ISO_WEEKDAYS.map((day) => (
+                  <option key={day.value} value={day.value}>
+                    {day.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Official period" required>
+              <select
+                className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+                value={draft.periodId}
+                onChange={(event) => selectPeriod(event.target.value)}
+              >
+                {UIT_PERIODS.map((period) => (
+                  <option key={period.id} value={period.id}>
+                    {period.label}: {period.startTime}-{period.endTime}
+                  </option>
+                ))}
+                <option value="custom">Custom time</option>
+              </select>
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Start time" required>
+              <Input
+                type="time"
+                value={draft.startTime}
+                onChange={(event) => updateDraft({ startTime: event.target.value, periodId: "custom" })}
+              />
+            </Field>
+            <Field label="End time" required>
+              <Input
+                type="time"
+                value={draft.endTime}
+                onChange={(event) => updateDraft({ endTime: event.target.value, periodId: "custom" })}
+              />
+            </Field>
+          </div>
+          {filteredOfferings.length === 0 && (
+            <Alert>
+              No existing offering matches the selected filters. Saving will create the course offering first.
+            </Alert>
+          )}
+        </div>
+      </Modal>
     </div>
   );
+
+  async function ensureOffering(input: Draft, currentOfferings: CourseOffering[]) {
+    const semesterId = Number(input.semesterId);
+    const academicGroupId = Number(input.academicGroupId);
+    const subjectId = Number(input.subjectId);
+    const existing = currentOfferings.find(
+      (offering) =>
+        offering.semesterId === semesterId &&
+        offering.academicGroup.groupId === academicGroupId &&
+        offering.subjectId === subjectId,
+    );
+    if (existing) return existing;
+    return createCourseOffering({ semesterId, academicGroupId, subjectId });
+  }
+}
+
+function validateDraft(input: Draft): string | null {
+  if (!input.semesterId) return "Choose a semester.";
+  if (!input.academicGroupId) return "Choose an academic group.";
+  if (!input.subjectId) return "Choose a subject.";
+  if (!input.roomId) return "Choose a room.";
+  if (!input.dayOfWeek) return "Choose a day.";
+  if (!input.startTime || !input.endTime) return "Choose start and end time.";
+  if (input.endTime <= input.startTime) return "End time must be after start time.";
+  return null;
+}
+
+function scheduleErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 400) return error.message || "Check the schedule details and try again.";
+    if (error.status === 401) return "Your session has expired. Please sign in again.";
+    if (error.status === 403) return "You are not authorized to manage schedules.";
+    if (error.status === 404) return error.message || "The selected schedule data could not be found.";
+    if (error.status === 409) return error.message || "The schedule conflicts with existing timetable data.";
+  }
+  return "We could not complete the schedule request. Please try again.";
 }

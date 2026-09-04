@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UIT Virtual Campus Frontend
 
-## Getting Started
+Next.js frontend for the UIT Virtual Campus project.
 
-First, run the development server:
+## Local Setup
+
+Create a local `.env.local` file from `.env.example`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+NEXT_PUBLIC_SUPABASE_URL=<project URL>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Only public browser-safe values belong in frontend env files. Do not add database credentials, Supabase service-role keys, secret keys, or JWT signing secrets.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Install dependencies and run the app:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000).
 
-To learn more about Next.js, take a look at the following resources:
+## Auth Flow
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The frontend uses Supabase Auth only for identity authentication:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+Login
+  -> Supabase Auth
+  -> Supabase access token
+  -> Spring Boot GET /api/me
+  -> role-based UI bootstrap
+```
 
-## Deploy on Vercel
+Application data and application identity come from the Spring Boot API. The frontend does not query Supabase application tables directly.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Student signup is student-only:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+Signup form
+  -> load AcademicGroup reference data from Spring Boot
+  -> Supabase Auth signup
+  -> authenticated POST /api/me/student-profile
+  -> Spring Boot GET /api/me
+  -> student dashboard
+```
+
+The signup form submits `academicGroupId` only. AcademicGroup determines timetable identity: Year 1/2 groups use `SECTION`; Year 3-5 groups use `MAJOR`. Public signup never sends or assigns `ADMIN` or `CLUB_LEADER`. If Supabase email confirmation is required and no session is returned, the frontend stores only non-sensitive pending onboarding fields in session storage and completes onboarding after the first confirmed sign-in.
+
+## Role Routing
+
+After a successful login, the frontend calls `GET /api/me` and routes from backend roles:
+
+- `ADMIN` routes to `/admin/dashboard`, which currently redirects to `/admin/approvals`.
+- `STUDENT` routes to `/student/dashboard`.
+- `CLUB_LEADER` routes to `/student/dashboard`.
+- If a user has `ADMIN` plus another role, admin routing takes priority.
+- If a user has both `STUDENT` and `CLUB_LEADER`, the student shell is used for now.
+
+Frontend route guards protect `/student/**` for `STUDENT` or `CLUB_LEADER`, and `/admin/**` for `ADMIN`. These guards are UX protection only; the backend remains the security authority for all data access.
+
+## Campus API Integration
+
+Campus rooms, buildings, and floors use the Spring Boot API as the source of truth. The frontend calls `GET /api/rooms`, `GET /api/rooms/search?query=...`, `GET /api/rooms/{roomId}`, and the related building/floor endpoints through the shared authenticated API client.
+
+`RoomResponse.modelObjectId` is retained for the later Three.js mapping to object names or equivalent metadata. Room availability is not integrated in this phase, so the campus UI does not present static availability as real state.
+
+## Verification
+
+```bash
+npm run lint
+npm run build
+```
