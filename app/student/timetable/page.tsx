@@ -1,78 +1,180 @@
 "use client";
 
-import { useState } from "react";
-import { Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Table } from "@/components/ui/table";
-import { SECTIONS, timetable, type ClassSlot } from "@/lib/data";
+import { useAuth } from "@/components/auth/auth-provider";
+import { getMyTimetable } from "@/lib/api/timetable";
+import { formatAcademicGroup } from "@/lib/academic-groups";
+import {
+  formatScheduleRange,
+  getTodaysClasses,
+  ISO_WEEKDAYS,
+  isoWeekdayName,
+  roomLabel,
+  sortSchedules,
+  timetableErrorMessage,
+} from "@/lib/timetable";
+import type { Schedule } from "@/lib/types/timetable";
+
+type TimetableRow = Record<string, unknown> & {
+  id: number;
+  time: string;
+  subject: string;
+  room: string;
+};
 
 export default function TimetablePage() {
   const [q, setQ] = useState("");
-  const rows = timetable.filter((r) =>
-    `${r.subject} ${r.room} ${r.teacher}`.toLowerCase().includes(q.toLowerCase()),
-  );
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const academicGroup = user?.studentProfile?.academicGroup;
+
+  const loadTimetable = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    getMyTimetable()
+      .then((data) => {
+        setSchedules([...data].sort(sortSchedules));
+      })
+      .catch((err) => {
+        setSchedules([]);
+        setError(timetableErrorMessage(err));
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    getMyTimetable()
+      .then((data) => {
+        if (!mounted) return;
+        setSchedules([...data].sort(sortSchedules));
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setSchedules([]);
+        setError(timetableErrorMessage(err));
+      })
+      .finally(() => {
+        if (!mounted) return;
+        setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    if (!query) return schedules;
+    return schedules.filter((schedule) =>
+      `${schedule.subjectCode} ${schedule.subjectName} ${schedule.roomNumber}`
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [q, schedules]);
+
+  const classesToday = getTodaysClasses(schedules).length;
+  const semesterName = schedules[0]?.semesterName;
 
   return (
     <div>
       <PageHeader
         breadcrumb={["Home", "Timetable"]}
         title="Timetable"
-        description="Semester 2 · CS-3A · filterable by subject, section or classroom."
+        description={[
+          semesterName,
+          formatAcademicGroup(academicGroup),
+          `${classesToday} ${classesToday === 1 ? "class" : "classes"} today`,
+        ]
+          .filter(Boolean)
+          .join(" - ")}
       />
 
       <Card padding={16} className="mb-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
           <Field label="Search">
             <Input
               icon={<Search size={16} />}
-              placeholder="Subject, room or lecturer"
+              placeholder="Subject code, subject name, or room"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           </Field>
-          <Field label="Section">
-            <Select options={SECTIONS} />
-          </Field>
-          <Field label="Day">
-            <Select options={["Tuesday", "Wednesday", "Thursday"]} />
-          </Field>
-          <Field label="Classroom">
-            <Select options={["All classrooms", "K-Lab (422)", "Room 305"]} />
-          </Field>
+          <Button variant="secondary" iconLeft={<RefreshCw size={16} />} onClick={loadTimetable}>
+            Retry
+          </Button>
         </div>
       </Card>
 
-      <Table<ClassSlot>
-        columns={[
-          { key: "time", header: "Time", width: 150 },
-          { key: "subject", header: "Subject" },
-          { key: "teacher", header: "Lecturer" },
-          { key: "room", header: "Classroom" },
-          {
-            key: "status",
-            header: "Room now",
-            align: "right",
-            // Availability is derived from the schedule — reserved rooms show amber.
-            render: (r) =>
-              r.room.includes("422") ? (
-                <Badge tone="warning" dot>
-                  Reserved
-                </Badge>
-              ) : (
-                <Badge tone="success" dot>
-                  Available
-                </Badge>
-              ),
-          },
-        ]}
-        rows={rows}
-        empty="No classes match that filter."
-      />
+      {loading ? (
+        <Card className="space-y-3">
+          <div className="h-4 w-48 animate-pulse rounded bg-gray-100" />
+          <div className="h-10 animate-pulse rounded bg-gray-100" />
+          <div className="h-10 animate-pulse rounded bg-gray-100" />
+          <div className="h-10 animate-pulse rounded bg-gray-100" />
+        </Card>
+      ) : error ? (
+        <Card>
+          <div className="text-body font-medium text-heading">{error}</div>
+          <Button
+            className="mt-4"
+            variant="secondary"
+            iconLeft={<RefreshCw size={16} />}
+            onClick={loadTimetable}
+          >
+            Retry
+          </Button>
+        </Card>
+      ) : schedules.length === 0 ? (
+        <Card>
+          <div className="text-body font-medium text-heading">
+            No timetable is available for the current term.
+          </div>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {ISO_WEEKDAYS.map((day) => {
+            const dayRows: TimetableRow[] = filtered
+              .filter((schedule) => schedule.dayOfWeek === day.value)
+              .map((schedule) => ({
+                id: schedule.scheduleId,
+                time: formatScheduleRange(schedule),
+                subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
+                room: roomLabel(schedule),
+              }));
+
+            return (
+              <section key={day.value}>
+                <h2 className="mb-2 text-h3 font-semibold text-heading">
+                  {isoWeekdayName(day.value)}
+                </h2>
+                <Table<TimetableRow>
+                  columns={[
+                    { key: "time", header: "Time", width: 150 },
+                    { key: "subject", header: "Subject" },
+                    { key: "room", header: "Classroom", align: "right" },
+                  ]}
+                  rows={dayRows}
+                  empty={q ? "No classes match that filter." : "No classes scheduled."}
+                />
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -71,12 +71,16 @@ export function Topbar({
       <div className="flex h-full min-w-0 flex-1 items-center gap-4 border-b border-(--border-default) px-6">
         <div className="max-w-[420px] flex-1">{search}</div>
         <div className="ml-auto flex items-center gap-1">
-          <IconButton label="Notifications" count={notifications} onClick={onNotifications}>
-            <Bell size={18} />
-          </IconButton>
-          <IconButton label="Messages" count={messages} onClick={onMessages}>
-            <MessageSquare size={18} />
-          </IconButton>
+          {onNotifications && (
+            <IconButton label="Notifications" count={notifications} onClick={onNotifications}>
+              <Bell size={18} />
+            </IconButton>
+          )}
+          {onMessages && (
+            <IconButton label="Messages" count={messages} onClick={onMessages}>
+              <MessageSquare size={18} />
+            </IconButton>
+          )}
           <button
             type="button"
             aria-label="Open profile menu"

@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
+import { RouteGuard } from "@/components/auth/route-guard";
 import { StudentShell } from "@/components/shell/student-shell";
 
 export default function StudentLayout({ children }: { children: ReactNode }) {
-  return <StudentShell>{children}</StudentShell>;
+  return (
+    <RouteGuard allowedRoles={["STUDENT", "CLUB_LEADER"]}>
+      <StudentShell>{children}</StudentShell>
+    </RouteGuard>
+  );
 }

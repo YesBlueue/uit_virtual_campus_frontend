@@ -40,6 +40,7 @@ export function DetailsCard({
   photo,
   photoInput,
   note,
+  editable = true,
 }: {
   title: string;
   subtitle?: string;
@@ -49,6 +50,7 @@ export function DetailsCard({
   /** The file picker beside it — only offered while editing. */
   photoInput?: ReactNode;
   note?: string;
+  editable?: boolean;
 }) {
   const initial = Object.fromEntries(details.map((d) => [d.label, d.value ?? ""]));
   const [values, setValues] = useState(initial);
@@ -77,7 +79,7 @@ export function DetailsCard({
         title={title}
         subtitle={subtitle}
         action={
-          editing ? (
+          !editable ? undefined : editing ? (
             <div className="flex gap-2">
               <Button size="sm" variant="secondary" onClick={cancel}>
                 Cancel

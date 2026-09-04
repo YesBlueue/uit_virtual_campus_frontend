@@ -1,55 +1,94 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
 import { ProfileMenu } from "./profile-menu";
 import { NotificationMenu } from "./notification-menu";
 import { STUDENT_NAV } from "./nav-config";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
-import { rooms, studentNotifications } from "@/lib/data";
+import { getMyClubs } from "@/lib/api/clubs";
+import { formatAcademicGroup } from "@/lib/academic-groups";
+import { studentNotifications } from "@/lib/data";
+import type { MyClub } from "@/lib/types/clubs";
 
 export function StudentShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  // One slot, so the two panels can never be open at the same time.
+  const { user, logout } = useAuth();
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
-  // Owned here so the topbar's teal corner block matches the rail's width.
   const [collapsed, setCollapsed] = useState(false);
+  const [managedClubs, setManagedClubs] = useState<MyClub[]>([]);
 
-  // Messages is a two-pane list+thread layout, so it renders full-bleed.
   const fullBleed = pathname === "/student/messages";
+  const initials = getInitials(user?.fullName ?? user?.email ?? "UIT User");
+  const roleLabel = user?.roles.includes("CLUB_LEADER") ? "Club Leader" : "Student";
+  const profileLabel = user?.studentProfile
+    ? `${roleLabel} - ${formatAcademicGroup(user.studentProfile.academicGroup)}`
+    : roleLabel;
+
+  useEffect(() => {
+    let mounted = true;
+
+    getMyClubs()
+      .then((clubs) => {
+        if (!mounted) return;
+        setManagedClubs(clubs.filter((club) => club.leader));
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setManagedClubs([]);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const navGroups = useMemo(
+    () =>
+      STUDENT_NAV.filter((group) => group.section !== "My Club" || managedClubs.length > 0).map((group) =>
+        group.section === "My Club" && managedClubs[0]
+          ? {
+              ...group,
+              items: group.items.map((item) => ({ ...item, label: managedClubs[0].clubName })),
+            }
+          : group,
+      ),
+    [managedClubs],
+  );
 
   return (
     <div className="relative flex h-screen flex-col bg-gray-0">
       <Topbar
-        userInitials="TN"
+        userInitials={initials}
         notifications={studentNotifications.filter((n) => n.unread).length}
         messages={2}
         collapsed={collapsed}
         onMessages={() => router.push("/student/messages")}
         onNotifications={() => toggle("notifications")}
         onProfile={() => toggle("profile")}
-        search={<SearchAutocomplete results={rooms} onSelect={() => router.push("/student/map")} />}
+        search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}
       />
       {menu === "notifications" && (
         <NotificationMenu items={studentNotifications} onClose={() => setMenu(null)} />
       )}
       {menu === "profile" && (
         <ProfileMenu
-          name="Thet Naing"
-          role="Club Leader · CS-3A"
+          name={user?.fullName ?? user?.email ?? "UIT User"}
+          role={profileLabel}
           profileHref="/student/profile"
           onClose={() => setMenu(null)}
-          actions={[{ icon: LogOut, label: "Log out", onClick: () => router.push("/login") }]}
+          actions={[{ icon: LogOut, label: "Log out", onClick: logout }]}
         />
       )}
       <div className="flex min-h-0 flex-1">
         <Sidebar
-          groups={STUDENT_NAV}
+          groups={navGroups}
           collapsed={collapsed}
           onToggle={() => setCollapsed((v) => !v)}
         />
@@ -60,5 +99,16 @@ export function StudentShell({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+function getInitials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "U"
   );
 }

@@ -1,0 +1,58 @@
+"use client";
+
+import { apiFetch } from "@/lib/api/client";
+import type {
+  CourseOffering,
+  CourseOfferingRequest,
+  Schedule,
+  ScheduleFilters,
+  ScheduleRequest,
+  Semester,
+  Subject,
+} from "@/lib/types/timetable";
+
+export function getMyTimetable(): Promise<Schedule[]> {
+  return apiFetch<Schedule[]>("/api/timetable/me", { method: "GET" });
+}
+
+function scheduleQuery(filters: ScheduleFilters = {}): string {
+  const params = new URLSearchParams();
+  if (filters.semesterId !== undefined) params.set("semesterId", String(filters.semesterId));
+  if (filters.academicGroupId !== undefined) params.set("academicGroupId", String(filters.academicGroupId));
+  if (filters.subjectId !== undefined) params.set("subjectId", String(filters.subjectId));
+  if (filters.roomId !== undefined) params.set("roomId", String(filters.roomId));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export function getSemesters(): Promise<Semester[]> {
+  return apiFetch<Semester[]>("/api/semesters", { method: "GET" });
+}
+
+export function getSubjects(): Promise<Subject[]> {
+  return apiFetch<Subject[]>("/api/subjects", { method: "GET" });
+}
+
+export function getSchedules(filters: ScheduleFilters = {}): Promise<Schedule[]> {
+  return apiFetch<Schedule[]>(`/api/schedules${scheduleQuery(filters)}`, { method: "GET" });
+}
+
+export function createSchedule(request: ScheduleRequest): Promise<Schedule> {
+  return apiFetch<Schedule>("/api/schedules", { method: "POST", body: { ...request } });
+}
+
+export function updateSchedule(scheduleId: number, request: ScheduleRequest): Promise<Schedule> {
+  return apiFetch<Schedule>(`/api/schedules/${scheduleId}`, { method: "PUT", body: { ...request } });
+}
+
+export function deleteSchedule(scheduleId: number): Promise<void> {
+  return apiFetch<void>(`/api/schedules/${scheduleId}`, { method: "DELETE" });
+}
+
+export function getCourseOfferings(filters: ScheduleFilters = {}): Promise<CourseOffering[]> {
+  return apiFetch<CourseOffering[]>(`/api/course-offerings${scheduleQuery(filters)}`, { method: "GET" });
+}
+
+export function createCourseOffering(request: CourseOfferingRequest): Promise<CourseOffering> {
+  return apiFetch<CourseOffering>("/api/course-offerings", { method: "POST", body: { ...request } });
+}

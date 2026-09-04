@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { Minus, Plus, Locate } from "lucide-react";
+import { Locate, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Room, RoomStatus } from "@/lib/data";
+import type { Room } from "@/lib/types/campus";
+import { roomDisplayName, roomLocationLabel } from "@/lib/types/campus";
 
 // The 4.7MB model and three.js itself have no business in the server bundle —
 // ssr:false is only legal because this file is already a Client Component.
@@ -26,7 +27,11 @@ function MapLoadingGrid() {
   );
 }
 
-/** The box + overlay-slot contract every overlay child (search, controls, legend, popover) anchors to. */
+/**
+ * The box + overlay-slot contract every overlay child (search, controls,
+ * legend, popover) anchors to. Room.modelObjectId is how a real room record
+ * will map onto a mesh in the model — not wired up yet, see campus-scene.tsx.
+ */
 export function MapPlaceholder({
   height = 460,
   children,
@@ -47,23 +52,19 @@ export function MapPlaceholder({
   );
 }
 
-const LEGEND: { status: RoomStatus; label: string; dot: string }[] = [
-  { status: "available", label: "Available", dot: "bg-success" },
-  { status: "occupied", label: "Occupied", dot: "bg-error" },
-  { status: "reserved", label: "Reserved", dot: "bg-warning" },
-];
-
 export function MapLegend() {
   return (
     <div className="absolute bottom-4 left-4 rounded-card border border-(--border-default) bg-gray-0 p-3 shadow-sm">
-      <div className="mb-2 text-small font-medium text-heading">Room status</div>
+      <div className="mb-2 text-small font-medium text-heading">Campus data</div>
       <ul className="flex flex-col gap-1.5">
-        {LEGEND.map((l) => (
-          <li key={l.status} className="flex items-center gap-2 text-small text-secondary">
-            <span className={`size-2 rounded-full ${l.dot}`} />
-            {l.label}
-          </li>
-        ))}
+        <li className="flex items-center gap-2 text-small text-secondary">
+          <span className="size-2 rounded-full bg-brand-500" />
+          Rooms from Spring Boot
+        </li>
+        <li className="flex items-center gap-2 text-small text-secondary">
+          <span className="size-2 rounded-full bg-gray-400" />
+          Availability checked by time
+        </li>
       </ul>
     </div>
   );
@@ -90,44 +91,64 @@ export function MapControls() {
   );
 }
 
-const STATUS_TONE = {
-  available: "success",
-  occupied: "error",
-  reserved: "warning",
-} as const;
-
 export function RoomDetailPopover({
   room,
+  loading,
+  error,
   onReserve,
   onClose,
+  onRetry,
 }: {
   room: Room;
+  loading?: boolean;
+  error?: string | null;
   onReserve: () => void;
   onClose: () => void;
+  onRetry?: () => void;
 }) {
   return (
-    <div className="absolute right-4 bottom-4 w-72 rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm">
+    <div className="absolute right-4 bottom-4 w-80 max-w-[calc(100%-32px)] rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-h3 font-semibold text-heading">{room.name}</div>
+          <div className="text-h3 font-semibold text-heading">{roomDisplayName(room)}</div>
           <div className="text-small text-muted">
-            Room {room.code} · {room.building}
+            Room {room.roomNumber} - {roomLocationLabel(room)}
           </div>
         </div>
-        <Badge tone={STATUS_TONE[room.status]} dot>
-          {room.status[0].toUpperCase() + room.status.slice(1)}
-        </Badge>
+        <Badge tone="neutral">Time-based</Badge>
       </div>
-      <dl className="mt-3 flex flex-col gap-1.5 text-small">
-        <div className="flex justify-between">
-          <dt className="text-muted">Capacity</dt>
-          <dd className="text-ink">{room.capacity} seats</dd>
+
+      {loading ? (
+        <div className="mt-4 flex flex-col gap-2">
+          <div className="h-3 w-full rounded-full bg-gray-100" />
+          <div className="h-3 w-2/3 rounded-full bg-gray-100" />
         </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">Next</dt>
-          <dd className="truncate text-ink">{room.nextClass}</dd>
+      ) : error ? (
+        <div className="mt-3 rounded-card border border-error-border bg-error-bg px-3 py-2 text-small text-error">
+          <div>{error}</div>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="mt-1 cursor-pointer font-medium">
+              Retry
+            </button>
+          )}
         </div>
-      </dl>
+      ) : (
+        <dl className="mt-3 flex flex-col gap-1.5 text-small">
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Type</dt>
+            <dd className="truncate text-ink">{room.roomType ?? "Not specified"}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Description</dt>
+            <dd className="max-w-48 truncate text-ink">{room.description ?? "Not specified"}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted">Model object</dt>
+            <dd className="truncate text-ink">{room.modelObjectId ?? "Not mapped"}</dd>
+          </div>
+        </dl>
+      )}
+
       <div className="mt-4 flex gap-2">
         <Button size="sm" fullWidth onClick={onReserve}>
           Reserve
