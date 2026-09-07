@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Shield, Trash2, Users } from "lucide-react";
+import { Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { createClub, deleteClub, getClubs } from "@/lib/api/clubs";
 import { cleanClubPayload, clubErrorMessage, validateClubProfile } from "@/lib/clubs";
 import type { Club } from "@/lib/types/clubs";
 import { PageHeader } from "@/components/shell/page-header";
-import { StatCard } from "@/components/stat-card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,6 +42,8 @@ export default function AdminClubsPage() {
   const [draft, setDraft] = useState(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [sizeFilter, setSizeFilter] = useState<"all" | "has-members" | "no-members">("all");
 
   const loadClubs = () => {
     setLoading(true);
@@ -79,11 +80,17 @@ export default function AdminClubsPage() {
     };
   }, []);
 
-  const totalMembers = useMemo(
-    () => clubs.reduce((sum, club) => sum + club.activeMemberCount, 0),
-    [clubs],
-  );
-  const rows: AdminClubRow[] = clubs.map((club) => ({
+  const filteredClubs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return clubs.filter((club) => {
+      if (sizeFilter === "has-members" && club.activeMemberCount === 0) return false;
+      if (sizeFilter === "no-members" && club.activeMemberCount > 0) return false;
+      if (!q) return true;
+      return `${club.clubName} ${club.leaderName}`.toLowerCase().includes(q);
+    });
+  }, [clubs, query, sizeFilter]);
+
+  const rows: AdminClubRow[] = filteredClubs.map((club) => ({
     id: club.clubId,
     name: club.clubName,
     leader: club.leaderName,
@@ -148,12 +155,6 @@ export default function AdminClubsPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard icon={Shield} label="Registered clubs" value={loading ? "..." : clubs.length} />
-        <StatCard icon={Users} label="Active members" value={totalMembers} />
-        <StatCard icon={Shield} label="Leader-owned" value={clubs.length} />
-      </div>
-
       {notice && (
         <div className="mb-4">
           <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
@@ -175,6 +176,28 @@ export default function AdminClubsPage() {
         </div>
       )}
 
+      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+        <Field label="Search">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Club or leader name"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </Field>
+        <Field label="Membership">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={sizeFilter}
+            onChange={(event) => setSizeFilter(event.target.value as typeof sizeFilter)}
+          >
+            <option value="all">All clubs</option>
+            <option value="has-members">Has members</option>
+            <option value="no-members">No members</option>
+          </select>
+        </Field>
+      </div>
+
       {loading ? (
         <Card className="space-y-3">
           <div className="h-10 animate-pulse rounded bg-gray-100" />
@@ -184,7 +207,7 @@ export default function AdminClubsPage() {
       ) : (
         <Table<AdminClubRow>
           rows={rows}
-          empty="No clubs are registered yet."
+          empty={clubs.length === 0 ? "No clubs are registered yet." : "No clubs match that search."}
           columns={[
             { key: "name", header: "Club" },
             { key: "leader", header: "Leader" },

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
@@ -88,6 +89,12 @@ export default function LoginPage() {
         <Button type="submit" size="lg" fullWidth disabled={submitting || loading}>
           {submitting ? "Signing in..." : "Sign in"}
         </Button>
+        <p className="text-center text-small text-muted">
+          Don&apos;t have an account?{" "}
+          <Link href="/signup" className="font-medium text-brand-500 hover:underline">
+            Sign up
+          </Link>
+        </p>
       </form>
     </div>
   );

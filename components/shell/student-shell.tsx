@@ -67,9 +67,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
       <Topbar
         userInitials={initials}
         notifications={studentNotifications.filter((n) => n.unread).length}
-        messages={2}
         collapsed={collapsed}
-        onMessages={() => router.push("/student/messages")}
         onNotifications={() => toggle("notifications")}
         onProfile={() => toggle("profile")}
         search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}

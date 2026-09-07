@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, Timer } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, MapPin } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { EventCard } from "@/components/event-card";
 import { PageHeader } from "@/components/shell/page-header";
@@ -15,11 +15,7 @@ import { getUpcomingEvents } from "@/lib/api/events";
 import { getMyReservations } from "@/lib/api/reservations";
 import { getMyTimetable } from "@/lib/api/timetable";
 import { formatAcademicGroup } from "@/lib/academic-groups";
-import {
-  formatReservationDate,
-  formatReservationRange,
-  formatReservationTime,
-} from "@/lib/reservations";
+import { formatReservationTime } from "@/lib/reservations";
 import {
   formatScheduleRange,
   getLocalIsoWeekday,
@@ -30,8 +26,8 @@ import {
   sortSchedules,
   timetableErrorMessage,
 } from "@/lib/timetable";
-import { eventErrorMessage, formatEventDateTimeRange } from "@/lib/events";
-import { localTimeKey, myanmarDateInput, myanmarTimeInput } from "@/lib/time";
+import { eventContextLabel, eventErrorMessage, formatEventDateTimeRange } from "@/lib/events";
+import { fromMyanmarDateTimeLocal, localTimeKey, myanmarTimeInput } from "@/lib/time";
 import type { Schedule } from "@/lib/types/timetable";
 import type { Reservation } from "@/lib/types/reservations";
 import type { Event } from "@/lib/types/events";
@@ -55,8 +51,33 @@ function nextClassMeta(schedule: Schedule | null): string {
   return `${dayPrefix}${formatScheduleRange(schedule)} - Room ${schedule.roomNumber}`;
 }
 
-function localDateTimeKey(date = new Date()): string {
-  return `${myanmarDateInput(date)}T${myanmarTimeInput(date)}`;
+function remainingClassesToday(todaysClasses: Schedule[]): string {
+  if (todaysClasses.length === 0) {
+    const day = getLocalIsoWeekday();
+    return day === 6 || day === 7 ? "No classes — have a nice weekend!" : "No classes today — enjoy the free day!";
+  }
+
+  const currentTime = myanmarTimeInput(new Date());
+  const remaining = todaysClasses.filter((schedule) => localTimeKey(schedule.startTime) > currentTime).length;
+
+  if (remaining === 0) return "All done for today";
+  return remaining === 1 ? "1 class left today" : `${remaining} classes left today`;
+}
+
+function reservationStartTime(reservation: Pick<Reservation, "reservationDate" | "startTime">): number {
+  const localDateTime = `${reservation.reservationDate}T${formatReservationTime(reservation.startTime)}`;
+  return new Date(fromMyanmarDateTimeLocal(localDateTime)).getTime();
+}
+
+function nextReservationSubtext(reservation: Reservation | undefined): string {
+  if (!reservation) return "No upcoming approved reservation";
+
+  const [year, month, day] = reservation.reservationDate.split("-").map(Number);
+  const date = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(
+    new Date(year, month - 1, day),
+  );
+
+  return `Next: ${date} · Rm ${reservation.roomNumber}`;
 }
 
 export default function DashboardPage() {
@@ -156,15 +177,12 @@ export default function DashboardPage() {
   const todaysClasses = useMemo(() => getTodaysClasses(schedules), [schedules]);
   const nextClass = useMemo(() => getNextClass(schedules), [schedules]);
   const pendingReservations = reservations.filter((reservation) => reservation.status === "PENDING");
-  const nowKey = localDateTimeKey();
-  const upcomingApproved = reservations
-    .filter((reservation) => reservation.status === "APPROVED")
-    .sort((a, b) =>
-      `${a.reservationDate}T${formatReservationTime(a.startTime)}`.localeCompare(
-        `${b.reservationDate}T${formatReservationTime(b.startTime)}`,
-      ),
-    )
-    .find((reservation) => `${reservation.reservationDate}T${formatReservationTime(reservation.startTime)}` >= nowKey);
+  const upcomingApproved = useMemo(() => {
+    const now = new Date().getTime();
+    return reservations
+      .filter((reservation) => reservation.status === "APPROVED" && reservationStartTime(reservation) >= now)
+      .sort((a, b) => reservationStartTime(a) - reservationStartTime(b))[0];
+  }, [reservations]);
   const todayRows: TodayRow[] = todaysClasses.map((schedule) => ({
     id: schedule.scheduleId,
     time: formatScheduleRange(schedule),
@@ -180,19 +198,12 @@ export default function DashboardPage() {
         description={academicGroupLabel}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={CalendarDays}
           label="Classes today"
           value={timetableLoading ? "..." : todaysClasses.length}
-          meta={timetableError ?? (nextClass ? nextClassMeta(nextClass) : "No timetable available")}
-          href="/student/timetable"
-        />
-        <StatCard
-          icon={Timer}
-          label="Next class"
-          value={timetableLoading ? "..." : nextClass?.subjectCode ?? "-"}
-          meta={timetableError ?? nextClassMeta(nextClass)}
+          meta={timetableError ?? (schedules.length === 0 ? "No timetable available" : remainingClassesToday(todaysClasses))}
           href="/student/timetable"
         />
         <StatCard
@@ -206,25 +217,21 @@ export default function DashboardPage() {
           icon={ClipboardCheck}
           label="Pending reservations"
           value={reservationsLoading ? "..." : pendingReservations.length}
-          meta={
-            upcomingApproved
-              ? `${formatReservationDate(upcomingApproved.reservationDate)} - ${formatReservationRange(upcomingApproved)}`
-              : "No upcoming approved reservation"
-          }
+          meta={nextReservationSubtext(upcomingApproved)}
           href="/student/reservations"
         />
         <StatCard
           icon={CalendarClock}
           label="Upcoming events"
           value={eventsLoading ? "..." : events.length}
-          meta={eventsError ?? (events[0] ? `Next ${formatEventDateTimeRange(events[0])}` : "No upcoming events")}
+          meta={eventsError ?? (events[0] ? `Next: ${events[0].title}` : "No upcoming events")}
           href="/student/events"
         />
       </div>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Card padding={0}>
-          <div className="p-6 pb-4">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Card padding={0} className="flex h-full flex-col">
+          <div className="shrink-0 p-6 pb-4">
             <CardHeader
               title="Today's schedule"
               subtitle={academicGroupLabel}
@@ -241,10 +248,11 @@ export default function DashboardPage() {
           </div>
           <Table<TodayRow>
             bare
+            className="min-h-0 flex-1"
             columns={[
-              { key: "time", header: "Time", width: 140 },
+              { key: "time", header: "Time", width: 140, nowrap: true },
               { key: "subject", header: "Subject" },
-              { key: "room", header: "Room", align: "right" },
+              { key: "room", header: "Room", align: "right", nowrap: true },
             ]}
             rows={todayRows}
             empty={
@@ -255,25 +263,44 @@ export default function DashboardPage() {
           />
         </Card>
 
-        <Card>
-          <CardHeader title="Next class" subtitle={academicGroupLabel} />
-          {timetableError ? (
-            <div className="text-body text-muted">{timetableError}</div>
-          ) : timetableLoading ? (
-            <div className="space-y-3">
-              <div className="h-4 w-36 animate-pulse rounded bg-gray-100" />
-              <div className="h-8 animate-pulse rounded bg-gray-100" />
-            </div>
-          ) : nextClass ? (
-            <div>
-              <div className="text-h3 font-semibold text-heading">{nextClass.subjectCode}</div>
-              <div className="mt-1 text-body text-ink">{nextClass.subjectName}</div>
-              <div className="mt-2 text-small text-muted">{nextClassMeta(nextClass)}</div>
-            </div>
-          ) : (
-            <div className="text-body text-muted">No timetable is available for the current term.</div>
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader title="Next class" subtitle={academicGroupLabel} />
+            {timetableError ? (
+              <div className="text-body text-muted">{timetableError}</div>
+            ) : timetableLoading ? (
+              <div className="space-y-3">
+                <div className="h-4 w-36 animate-pulse rounded bg-gray-100" />
+                <div className="h-8 animate-pulse rounded bg-gray-100" />
+              </div>
+            ) : nextClass ? (
+              <div>
+                <div className="text-h3 font-semibold text-heading">{nextClass.subjectCode}</div>
+                <div className="mt-1 text-body text-ink">{nextClass.subjectName}</div>
+                <div className="mt-2 text-small text-muted">{nextClassMeta(nextClass)}</div>
+              </div>
+            ) : (
+              <div className="text-body text-muted">No timetable is available for the current term.</div>
+            )}
+          </Card>
+
+          {!eventsLoading && !eventsError && events[0] && (
+            <Card>
+              <CardHeader title="Next event" subtitle={eventContextLabel(events[0])} />
+              <div>
+                <div className="text-h3 font-semibold text-heading">{events[0].title}</div>
+                <div className="mt-2 flex items-start gap-2 text-small text-muted">
+                  <CalendarClock size={14} className="mt-0.5 shrink-0 text-icon-muted" />
+                  <span>{formatEventDateTimeRange(events[0])}</span>
+                </div>
+                <div className="mt-1 flex items-start gap-2 text-small text-muted">
+                  <MapPin size={14} className="mt-0.5 shrink-0 text-icon-muted" />
+                  <span>{events[0].location ?? "Location not set"}</span>
+                </div>
+              </div>
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
 
       <section className="mt-6">
@@ -289,7 +316,7 @@ export default function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {eventsLoading ? (
             <Card className="space-y-3">
-              <div className="aspect-video animate-pulse rounded-control bg-gray-100" />
+              <div className="aspect-[2/1] animate-pulse rounded-control bg-gray-100" />
               <div className="h-5 w-48 animate-pulse rounded bg-gray-100" />
             </Card>
           ) : eventsError ? (

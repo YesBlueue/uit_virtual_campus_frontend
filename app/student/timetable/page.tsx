@@ -145,35 +145,47 @@ export default function TimetablePage() {
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4">
-          {ISO_WEEKDAYS.map((day) => {
-            const dayRows: TimetableRow[] = filtered
+        (() => {
+          const days = ISO_WEEKDAYS.map((day) => ({
+            day,
+            dayRows: filtered
               .filter((schedule) => schedule.dayOfWeek === day.value)
-              .map((schedule) => ({
+              .map((schedule): TimetableRow => ({
                 id: schedule.scheduleId,
                 time: formatScheduleRange(schedule),
                 subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
                 room: roomLabel(schedule),
-              }));
+              })),
+          })).filter(({ dayRows }) => dayRows.length > 0);
 
+          if (days.length === 0) {
             return (
-              <section key={day.value}>
-                <h2 className="mb-2 text-h3 font-semibold text-heading">
-                  {isoWeekdayName(day.value)}
-                </h2>
-                <Table<TimetableRow>
-                  columns={[
-                    { key: "time", header: "Time", width: 150 },
-                    { key: "subject", header: "Subject" },
-                    { key: "room", header: "Classroom", align: "right" },
-                  ]}
-                  rows={dayRows}
-                  empty={q ? "No classes match that filter." : "No classes scheduled."}
-                />
-              </section>
+              <Card>
+                <div className="text-body font-medium text-heading">No classes match that filter.</div>
+              </Card>
             );
-          })}
-        </div>
+          }
+
+          return (
+            <div className="grid gap-4">
+              {days.map(({ day, dayRows }) => (
+                <section key={day.value}>
+                  <h2 className="mb-2 text-h3 font-semibold text-heading">
+                    {isoWeekdayName(day.value)}
+                  </h2>
+                  <Table<TimetableRow>
+                    columns={[
+                      { key: "time", header: "Time", width: 150, nowrap: true },
+                      { key: "subject", header: "Subject" },
+                      { key: "room", header: "Classroom", align: "right", nowrap: true },
+                    ]}
+                    rows={dayRows}
+                  />
+                </section>
+              ))}
+            </div>
+          );
+        })()
       )}
     </div>
   );

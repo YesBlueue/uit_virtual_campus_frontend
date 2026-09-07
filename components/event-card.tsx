@@ -8,12 +8,14 @@ import type { Event } from "@/lib/types/events";
 export function EventCard({ event }: { event: Event }) {
   return (
     <article className="overflow-hidden rounded-card border border-(--border-default) bg-gray-0">
-      <div className="grid aspect-video place-items-center bg-gray-100">
+      <div className="relative aspect-[2/1] bg-gray-100">
         {event.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={event.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <ImageIcon size={20} className="text-icon-muted" />
+          <div className="absolute inset-0 grid place-items-center">
+            <ImageIcon size={20} className="text-icon-muted" />
+          </div>
         )}
       </div>
       <div className="p-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { getAcademicGroups, getRooms } from "@/lib/api/campus";
 import {
   createCourseOffering,
@@ -23,9 +23,7 @@ import { roomDisplayName } from "@/lib/types/campus";
 import type { CourseOffering, Schedule, Semester, Subject } from "@/lib/types/timetable";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -71,6 +69,7 @@ export default function SchedulesPage() {
   const [offerings, setOfferings] = useState<CourseOffering[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [filters, setFilters] = useState({ semesterId: "", academicGroupId: "" });
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
@@ -114,15 +113,33 @@ export default function SchedulesPage() {
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([getSemesters(), getAcademicGroups(), getSubjects(), getRooms(), getCourseOfferings(), getSchedules()])
-      .then(([semesterData, groupData, subjectData, roomData, offeringData, scheduleData]) => {
+    Promise.all([getSemesters(), getAcademicGroups(), getSubjects(), getRooms(), getCourseOfferings()])
+      .then(([semesterData, groupData, subjectData, roomData, offeringData]) => {
         if (!mounted) return;
         setSemesters(semesterData);
         setAcademicGroups(groupData);
         setSubjects(subjectData);
         setRooms(roomData);
         setOfferings(offeringData);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        setError(scheduleErrorMessage(err));
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    getSchedules(selectedFilters)
+      .then((scheduleData) => {
+        if (!mounted) return;
         setSchedules([...scheduleData].sort(sortSchedules));
+        setError(null);
       })
       .catch((err) => {
         if (!mounted) return;
@@ -137,7 +154,8 @@ export default function SchedulesPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.semesterId, filters.academicGroupId]);
 
   const filteredOfferings = useMemo(
     () =>
@@ -149,27 +167,25 @@ export default function SchedulesPage() {
     [filters, offerings],
   );
 
-  const rows: ScheduleRow[] = schedules.map((schedule) => ({
-    id: schedule.scheduleId,
-    subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
-    group: formatAcademicGroup(schedule.academicGroup),
-    room: roomLabel(schedule),
-    day: isoWeekdayName(schedule.dayOfWeek),
-    time: formatScheduleRange(schedule),
-    schedule,
-  }));
-
-  const applyFilters = () => {
-    setLoading(true);
-    setError(null);
-    getSchedules(selectedFilters)
-      .then((data) => setSchedules([...data].sort(sortSchedules)))
-      .catch((err) => {
-        setSchedules([]);
-        setError(scheduleErrorMessage(err));
-      })
-      .finally(() => setLoading(false));
-  };
+  const rows: ScheduleRow[] = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return schedules
+      .filter((schedule) =>
+        !q ||
+        `${schedule.subjectCode} ${schedule.subjectName} ${formatAcademicGroup(schedule.academicGroup)} ${schedule.roomNumber}`
+          .toLowerCase()
+          .includes(q),
+      )
+      .map((schedule) => ({
+        id: schedule.scheduleId,
+        subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
+        group: formatAcademicGroup(schedule.academicGroup),
+        room: roomLabel(schedule),
+        day: isoWeekdayName(schedule.dayOfWeek),
+        time: formatScheduleRange(schedule),
+        schedule,
+      }));
+  }, [schedules, query]);
 
   const startCreate = () => {
     setEditing(null);
@@ -278,10 +294,6 @@ export default function SchedulesPage() {
         }
       />
 
-      <Alert tone="info" title="Local timetable times" className="mb-6">
-        Schedules use Myanmar wall-clock time. The six official periods are provided below without UTC conversion.
-      </Alert>
-
       {notice && (
         <div className="mb-4">
           <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
@@ -303,48 +315,43 @@ export default function SchedulesPage() {
         </div>
       )}
 
-      <Card padding={16} className="mb-4">
-        <div className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
-          <Field label="Semester">
-            <select
-              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
-              value={filters.semesterId}
-              onChange={(event) => setFilters((current) => ({ ...current, semesterId: event.target.value }))}
-            >
-              <option value="">All semesters</option>
-              {semesters.map((semester) => (
-                <option key={semester.semesterId} value={semester.semesterId}>
-                  {semester.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Academic group">
-            <select
-              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
-              value={filters.academicGroupId}
-              onChange={(event) => setFilters((current) => ({ ...current, academicGroupId: event.target.value }))}
-            >
-              <option value="">All academic groups</option>
-              {academicGroups.map((group) => (
-                <option key={group.groupId} value={group.groupId}>
-                  {formatAcademicGroup(group)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Button variant="secondary" iconLeft={<RefreshCw size={16} />} onClick={applyFilters}>
-            Apply
-          </Button>
-        </div>
-      </Card>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        {UIT_PERIODS.map((period) => (
-          <Badge key={period.id} tone="neutral">
-            {period.label}: {period.startTime}-{period.endTime}
-          </Badge>
-        ))}
+      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end">
+        <Field label="Search">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Subject, group, or room"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </Field>
+        <Field label="Semester">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={filters.semesterId}
+            onChange={(event) => setFilters((current) => ({ ...current, semesterId: event.target.value }))}
+          >
+            <option value="">All semesters</option>
+            {semesters.map((semester) => (
+              <option key={semester.semesterId} value={semester.semesterId}>
+                {semester.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Academic group">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={filters.academicGroupId}
+            onChange={(event) => setFilters((current) => ({ ...current, academicGroupId: event.target.value }))}
+          >
+            <option value="">All academic groups</option>
+            {academicGroups.map((group) => (
+              <option key={group.groupId} value={group.groupId}>
+                {formatAcademicGroup(group)}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
 
       <Table<ScheduleRow>
@@ -353,9 +360,9 @@ export default function SchedulesPage() {
         columns={[
           { key: "subject", header: "Subject" },
           { key: "group", header: "Academic group" },
-          { key: "room", header: "Room" },
-          { key: "day", header: "Day", width: 120 },
-          { key: "time", header: "Time", width: 140 },
+          { key: "room", header: "Room", nowrap: true },
+          { key: "day", header: "Day", width: 120, nowrap: true },
+          { key: "time", header: "Time", width: 140, nowrap: true },
           {
             key: "act",
             header: "",

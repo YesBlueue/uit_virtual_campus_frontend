@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { getClubs } from "@/lib/api/clubs";
 import { createEvent, deleteEvent, getEvents, updateEvent } from "@/lib/api/events";
 import {
@@ -70,6 +70,8 @@ export default function AdminEventsPage() {
   const [draft, setDraft] = useState<EventDraft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   const loadPageData = () => {
     setLoading(true);
@@ -110,7 +112,17 @@ export default function AdminEventsPage() {
     };
   }, []);
 
-  const rows: EventRow[] = events.map((event) => ({
+  const filteredEvents = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return events.filter((event) => {
+      if (typeFilter === "university" && event.clubId) return false;
+      if (typeFilter !== "all" && typeFilter !== "university" && String(event.clubId) !== typeFilter) return false;
+      if (!q) return true;
+      return `${event.title} ${event.location ?? ""} ${eventContextLabel(event)}`.toLowerCase().includes(q);
+    });
+  }, [events, query, typeFilter]);
+
+  const rows: EventRow[] = filteredEvents.map((event) => ({
     id: event.eventId,
     title: event.title,
     context: eventContextLabel(event),
@@ -118,9 +130,6 @@ export default function AdminEventsPage() {
     location: event.location ?? "Not set",
     event,
   }));
-
-  const universityCount = useMemo(() => events.filter((event) => !event.clubId).length, [events]);
-  const clubEventCount = events.length - universityCount;
 
   const startCreate = () => {
     setEditing(null);
@@ -207,21 +216,6 @@ export default function AdminEventsPage() {
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Card padding={16}>
-          <div className="text-small text-muted">Total events</div>
-          <div className="text-h2 font-semibold text-heading">{loading ? "..." : events.length}</div>
-        </Card>
-        <Card padding={16}>
-          <div className="text-small text-muted">University events</div>
-          <div className="text-h2 font-semibold text-heading">{universityCount}</div>
-        </Card>
-        <Card padding={16}>
-          <div className="text-small text-muted">Club events</div>
-          <div className="text-h2 font-semibold text-heading">{clubEventCount}</div>
-        </Card>
-      </div>
-
       {notice && (
         <div className="mb-4">
           <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
@@ -243,6 +237,32 @@ export default function AdminEventsPage() {
         </div>
       )}
 
+      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+        <Field label="Search">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Title, location, or club"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </Field>
+        <Field label="Type">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+          >
+            <option value="all">All types</option>
+            <option value="university">University Event</option>
+            {clubs.map((club) => (
+              <option key={club.clubId} value={club.clubId}>
+                {club.clubName}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
       {loading ? (
         <Card className="space-y-3">
           <div className="h-10 animate-pulse rounded bg-gray-100" />
@@ -252,7 +272,7 @@ export default function AdminEventsPage() {
       ) : (
         <Table<EventRow>
           rows={rows}
-          empty="No events found."
+          empty={events.length === 0 ? "No events found." : "No events match that search."}
           columns={[
             { key: "title", header: "Event" },
             {

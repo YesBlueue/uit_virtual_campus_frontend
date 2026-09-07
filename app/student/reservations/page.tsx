@@ -33,7 +33,6 @@ import {
   validateReservationDraft,
 } from "@/lib/reservations";
 import type { Room } from "@/lib/types/campus";
-import { roomDisplayName } from "@/lib/types/campus";
 import { todayMyanmarDateInput } from "@/lib/time";
 import type { Reservation, ReservationStatus, RoomAvailability } from "@/lib/types/reservations";
 
@@ -54,6 +53,12 @@ type ReservationRow = Record<string, unknown> & {
   status: ReservationStatus;
   reservation: Reservation;
 };
+
+function roomOptionLabel(room: Room): string {
+  const generic = `Room ${room.roomNumber}`;
+  const uniqueName = room.roomName?.trim() && room.roomName.trim() !== generic ? room.roomName.trim() : null;
+  return uniqueName ? `${generic} (${uniqueName})` : generic;
+}
 
 const emptyDraft = {
   roomId: null as number | null,
@@ -80,7 +85,7 @@ export default function ReservationsPage() {
   const [actingId, setActingId] = useState<number | null>(null);
 
   const roomOptions = useMemo(
-    () => ["Choose a room", ...rooms.map((room) => `${room.roomId} - ${roomDisplayName(room)}`)],
+    () => ["Choose a room", ...rooms.map((room) => roomOptionLabel(room))],
     [rooms],
   );
 
@@ -274,9 +279,9 @@ export default function ReservationsPage() {
 
       <Table<ReservationRow>
         columns={[
-          { key: "room", header: "Room" },
-          { key: "date", header: "Date", width: 170 },
-          { key: "time", header: "Time", width: 130 },
+          { key: "room", header: "Room", nowrap: true },
+          { key: "date", header: "Date", width: 170, nowrap: true },
+          { key: "time", header: "Time", width: 130, nowrap: true },
           { key: "purpose", header: "Purpose" },
           {
             key: "status",
@@ -344,12 +349,12 @@ export default function ReservationsPage() {
               options={roomOptions}
               value={
                 draft.roomId
-                  ? `${draft.roomId} - ${roomDisplayName(rooms.find((room) => room.roomId === draft.roomId)!)}`
+                  ? roomOptionLabel(rooms.find((room) => room.roomId === draft.roomId)!)
                   : "Choose a room"
               }
               onChange={(event) => {
-                const roomId = Number(event.target.value.split(" - ")[0]);
-                updateDraft({ roomId: Number.isFinite(roomId) ? roomId : null });
+                const room = rooms.find((r) => roomOptionLabel(r) === event.target.value);
+                updateDraft({ roomId: room?.roomId ?? null });
               }}
             />
           </Field>

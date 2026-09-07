@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { getEvents, getUpcomingEvents } from "@/lib/api/events";
@@ -94,7 +93,15 @@ export default function EventsPage() {
         </div>
       )}
 
-      <div className="mb-6 grid gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:items-end">
+      <div className="mb-6 flex flex-col gap-4">
+        <div className="max-w-80">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Title, location, or club"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
         <Tabs
           activeId={tab}
           onSelect={(id) => {
@@ -108,21 +115,13 @@ export default function EventsPage() {
             { id: "all", label: "All Events" },
           ]}
         />
-        <Field label="Search">
-          <Input
-            icon={<Search size={16} />}
-            placeholder="Title, location, or club"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </Field>
       </div>
 
       {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2">
-          {[0, 1].map((i) => (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2].map((i) => (
             <Card key={i} className="space-y-3">
-              <div className="aspect-video animate-pulse rounded-control bg-gray-100" />
+              <div className="aspect-[2/1] animate-pulse rounded-control bg-gray-100" />
               <div className="h-5 w-48 animate-pulse rounded bg-gray-100" />
               <div className="h-4 animate-pulse rounded bg-gray-100" />
             </Card>
@@ -135,7 +134,7 @@ export default function EventsPage() {
           </p>
         </Card>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {shown.map((event) => (
             <EventCard key={event.eventId} event={event} />
           ))}

@@ -6,6 +6,8 @@ export type Column<T> = {
   header: string;
   width?: number;
   align?: "left" | "right";
+  /** Keeps short fixed-format values (times, room numbers) from wrapping mid-value. */
+  nowrap?: boolean;
   render?: (row: T) => ReactNode;
 };
 
@@ -14,66 +16,72 @@ export function Table<T extends Record<string, unknown>>({
   rows,
   empty = "Nothing to show.",
   bare,
+  className,
 }: {
   columns: Column<T>[];
   rows: T[];
   empty?: string;
   /** Drops the outer border/radius — for tables sitting flush inside a Card. */
   bare?: boolean;
+  /** Lets the empty state center in the full height of a flex/grid-stretched parent. */
+  className?: string;
 }) {
   return (
     <div
       className={cn(
-        "w-full overflow-x-auto bg-gray-0",
+        "flex w-full flex-col bg-gray-0",
         !bare && "rounded-card border border-(--border-default)",
+        className,
       )}
     >
-      <table className="w-full border-collapse text-body">
-        <thead>
-          <tr className="border-b border-(--border-default) bg-gray-50">
-            {columns.map((c) => (
-              <th
-                key={c.key}
-                style={{ width: c.width }}
-                className={cn(
-                  "px-4 py-2.5 text-small font-medium whitespace-nowrap text-muted",
-                  c.align === "right" ? "text-right" : "text-left",
-                )}
-              >
-                {c.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-body text-muted">
-                {empty}
-              </td>
+      <div className="w-full overflow-x-auto">
+        <table className="w-full border-collapse text-body">
+          <thead>
+            <tr className="border-b border-(--border-default) bg-gray-50">
+              {columns.map((c) => (
+                <th
+                  key={c.key}
+                  style={{ width: c.width }}
+                  className={cn(
+                    "px-4 py-2.5 text-small font-medium whitespace-nowrap text-muted",
+                    c.align === "right" ? "text-right" : "text-left",
+                  )}
+                >
+                  {c.header}
+                </th>
+              ))}
             </tr>
-          ) : (
-            rows.map((row, i) => (
-              <tr
-                key={i}
-                className="border-b border-(--border-default) last:border-b-0 hover:bg-gray-50"
-              >
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    className={cn(
-                      "px-4 py-3 text-body text-ink",
-                      c.align === "right" ? "text-right" : "text-left",
-                    )}
-                  >
-                    {c.render ? c.render(row) : (row[c.key] as ReactNode)}
-                  </td>
-                ))}
-              </tr>
-            ))
+          </thead>
+          {rows.length > 0 && (
+            <tbody>
+              {rows.map((row, i) => (
+                <tr
+                  key={i}
+                  className="border-b border-(--border-default) last:border-b-0 hover:bg-gray-50"
+                >
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn(
+                        "px-4 py-3 text-body text-ink",
+                        c.align === "right" ? "text-right" : "text-left",
+                        c.nowrap && "whitespace-nowrap",
+                      )}
+                    >
+                      {c.render ? c.render(row) : (row[c.key] as ReactNode)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
           )}
-        </tbody>
-      </table>
+        </table>
+      </div>
+      {rows.length === 0 && (
+        <div className="flex flex-1 items-center justify-center px-4 py-8 text-center text-body text-muted">
+          {empty}
+        </div>
+      )}
     </div>
   );
 }

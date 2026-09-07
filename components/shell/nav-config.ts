@@ -4,7 +4,6 @@ import {
   ClipboardCheck,
   LayoutDashboard,
   Map,
-  MessageSquare,
   Shield,
   Users,
   type LucideIcon,
@@ -43,7 +42,6 @@ export const STUDENT_NAV: NavGroup[] = [
     items: [
       { href: "/student/clubs", icon: Users, label: "Clubs" },
       { href: "/student/events", icon: CalendarClock, label: "Events" },
-      { href: "/student/messages", icon: MessageSquare, label: "Messages", badge: 2 },
     ],
   },
   {
@@ -53,6 +51,10 @@ export const STUDENT_NAV: NavGroup[] = [
 ];
 
 export const ADMIN_NAV: NavGroup[] = [
+  {
+    section: "Navigate",
+    items: [{ href: "/admin/dashboard", icon: LayoutDashboard, label: "Dashboard" }],
+  },
   {
     section: "Requests",
     items: [

@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Locate, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Room } from "@/lib/types/campus";
 import { roomDisplayName, roomLocationLabel } from "@/lib/types/campus";
+import type { CampusSceneHandle } from "./campus-scene";
 
 // The 4.7MB model and three.js itself have no business in the server bundle —
 // ssr:false is only legal because this file is already a Client Component.
@@ -36,52 +37,50 @@ export function MapPlaceholder({
   height = 460,
   children,
 }: {
-  height?: number;
+  height?: number | string;
   children?: ReactNode;
 }) {
+  const sceneRef = useRef<CampusSceneHandle>(null);
+
   return (
     <div
       style={{ height }}
       className="relative overflow-hidden rounded-card border border-(--border-default) bg-gray-100"
     >
       <div className="absolute inset-0">
-        <CampusScene />
+        <CampusScene ref={sceneRef} />
       </div>
+      <MapControls
+        onZoomIn={() => sceneRef.current?.zoomIn()}
+        onZoomOut={() => sceneRef.current?.zoomOut()}
+        onRecenter={() => sceneRef.current?.recenter()}
+      />
       {children}
     </div>
   );
 }
 
-export function MapLegend() {
-  return (
-    <div className="absolute bottom-4 left-4 rounded-card border border-(--border-default) bg-gray-0 p-3 shadow-sm">
-      <div className="mb-2 text-small font-medium text-heading">Campus data</div>
-      <ul className="flex flex-col gap-1.5">
-        <li className="flex items-center gap-2 text-small text-secondary">
-          <span className="size-2 rounded-full bg-brand-500" />
-          Rooms from Spring Boot
-        </li>
-        <li className="flex items-center gap-2 text-small text-secondary">
-          <span className="size-2 rounded-full bg-gray-400" />
-          Availability checked by time
-        </li>
-      </ul>
-    </div>
-  );
-}
-
-export function MapControls() {
+function MapControls({
+  onZoomIn,
+  onZoomOut,
+  onRecenter,
+}: {
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onRecenter: () => void;
+}) {
   return (
     <div className="absolute top-4 right-4 flex flex-col overflow-hidden rounded-control border border-(--border-default) bg-gray-0 shadow-sm">
       {[
-        { icon: Plus, label: "Zoom in" },
-        { icon: Minus, label: "Zoom out" },
-        { icon: Locate, label: "Recenter" },
-      ].map(({ icon: Icon, label }) => (
+        { icon: Plus, label: "Zoom in", onClick: onZoomIn },
+        { icon: Minus, label: "Zoom out", onClick: onZoomOut },
+        { icon: Locate, label: "Recenter", onClick: onRecenter },
+      ].map(({ icon: Icon, label, onClick }) => (
         <button
           key={label}
           type="button"
           aria-label={label}
+          onClick={onClick}
           className="grid size-9 cursor-pointer place-items-center border-b border-(--border-default) text-icon-muted last:border-b-0 hover:bg-gray-50 hover:text-ink"
         >
           <Icon size={16} />

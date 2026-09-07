@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CircleCheck, ClipboardCheck, DoorOpen, OctagonAlert, RefreshCw } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
-import { StatCard } from "@/components/stat-card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +25,14 @@ import {
   reservationStatusTone,
   roomReservationLabel,
 } from "@/lib/reservations";
+import type { Room } from "@/lib/types/campus";
 import type { Reservation, ReservationStatus } from "@/lib/types/reservations";
+
+function roomFilterLabel(room: Room): string {
+  const generic = `Room ${room.roomNumber}`;
+  const uniqueName = room.roomName?.trim() && room.roomName.trim() !== generic ? room.roomName.trim() : null;
+  return uniqueName ? `${generic} (${uniqueName})` : generic;
+}
 
 type AdminTab = "all" | ReservationStatus;
 type AdminReservationRow = Record<string, unknown> & {
@@ -41,21 +47,24 @@ type AdminReservationRow = Record<string, unknown> & {
 
 export default function ApprovalsPage() {
   const [rows, setRows] = useState<Reservation[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
   const [tab, setTab] = useState<AdminTab>("PENDING");
   const [dateFilter, setDateFilter] = useState("");
+  const [roomFilter, setRoomFilter] = useState("");
+  const [query, setQuery] = useState("");
   const [reject, setReject] = useState<Reservation | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
-  const [roomCount, setRoomCount] = useState<number | null>(null);
 
-  const loadRows = (nextTab = tab, nextDateFilter = dateFilter) => {
+  const loadRows = (nextTab = tab, nextDateFilter = dateFilter, nextRoomFilter = roomFilter) => {
     setLoading(true);
     setError(null);
     getAdminReservations({
       status: nextTab === "all" ? undefined : nextTab,
       date: nextDateFilter || undefined,
+      roomId: nextRoomFilter ? Number(nextRoomFilter) : undefined,
     })
       .then(setRows)
       .catch((err) => {
@@ -72,7 +81,7 @@ export default function ApprovalsPage() {
       .then(([reservationData, roomData]) => {
         if (!mounted) return;
         setRows(reservationData);
-        setRoomCount(roomData.length);
+        setRooms(roomData);
       })
       .catch((err) => {
         if (!mounted) return;
@@ -89,16 +98,17 @@ export default function ApprovalsPage() {
     };
   }, []);
 
-  const counts = useMemo(
-    () => ({
-      pending: rows.filter((reservation) => reservation.status === "PENDING").length,
-      approved: rows.filter((reservation) => reservation.status === "APPROVED").length,
-      rejected: rows.filter((reservation) => reservation.status === "REJECTED").length,
-    }),
-    [rows],
-  );
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((reservation) =>
+      `${reservation.userFullName} ${reservation.userEmail} ${reservation.roomNumber} ${reservation.roomName ?? ""} ${reservation.purpose}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [rows, query]);
 
-  const tableRows: AdminReservationRow[] = rows.map((reservation) => ({
+  const tableRows: AdminReservationRow[] = filteredRows.map((reservation) => ({
     id: reservation.reservationId,
     student: reservation.userFullName || reservation.userEmail,
     room: roomReservationLabel(reservation),
@@ -136,13 +146,6 @@ export default function ApprovalsPage() {
         description="Review room requests and approve only when the backend confirms availability."
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={ClipboardCheck} label="Visible requests" value={loading ? "..." : rows.length} />
-        <StatCard icon={CircleCheck} label="Approved shown" value={counts.approved} />
-        <StatCard icon={OctagonAlert} label="Rejected shown" value={counts.rejected} />
-        <StatCard icon={DoorOpen} label="Rooms on campus" value={roomCount ?? "..."} />
-      </div>
-
       {notice && (
         <div className="mb-4">
           <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
@@ -164,33 +167,60 @@ export default function ApprovalsPage() {
         </div>
       )}
 
-      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
-        <Tabs
-          activeId={tab}
-          onSelect={(id) => {
-            const nextTab = id as AdminTab;
-            setTab(nextTab);
-            loadRows(nextTab, dateFilter);
-          }}
-          tabs={[
-            { id: "PENDING", label: "Pending" },
-            { id: "APPROVED", label: "Approved" },
-            { id: "REJECTED", label: "Rejected" },
-            { id: "CANCELLED", label: "Cancelled" },
-            { id: "all", label: "All" },
-          ]}
-        />
+      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end">
+        <Field label="Search">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Student, room, or purpose"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </Field>
         <Field label="Date">
           <Input
             type="date"
             value={dateFilter}
             onChange={(event) => {
               setDateFilter(event.target.value);
-              loadRows(tab, event.target.value);
+              loadRows(tab, event.target.value, roomFilter);
             }}
           />
         </Field>
+        <Field label="Room">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={roomFilter}
+            onChange={(event) => {
+              setRoomFilter(event.target.value);
+              loadRows(tab, dateFilter, event.target.value);
+            }}
+          >
+            <option value="">All rooms</option>
+            {rooms.map((room) => (
+              <option key={room.roomId} value={room.roomId}>
+                {roomFilterLabel(room)}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
+
+      <Tabs
+        className="mb-4"
+        activeId={tab}
+        onSelect={(id) => {
+          const nextTab = id as AdminTab;
+          setTab(nextTab);
+          loadRows(nextTab, dateFilter, roomFilter);
+        }}
+        tabs={[
+          { id: "PENDING", label: "Pending" },
+          { id: "APPROVED", label: "Approved" },
+          { id: "REJECTED", label: "Rejected" },
+          { id: "CANCELLED", label: "Cancelled" },
+          { id: "all", label: "All" },
+        ]}
+      />
 
       <Table<AdminReservationRow>
         rows={tableRows}
@@ -198,8 +228,8 @@ export default function ApprovalsPage() {
         columns={[
           { key: "id", header: "Request", width: 100, render: (row) => `#${row.id}` },
           { key: "student", header: "Student" },
-          { key: "room", header: "Room" },
-          { key: "slot", header: "Slot" },
+          { key: "room", header: "Room", nowrap: true },
+          { key: "slot", header: "Slot", nowrap: true },
           { key: "purpose", header: "Purpose" },
           {
             key: "status",

@@ -50,10 +50,8 @@ export function formatReservationDate(date: string): string {
   }).format(new Date(year, month - 1, day));
 }
 
-export function roomReservationLabel(reservation: Pick<Reservation, "roomNumber" | "roomName">): string {
-  return reservation.roomName
-    ? `${reservation.roomNumber} - ${reservation.roomName}`
-    : `Room ${reservation.roomNumber}`;
+export function roomReservationLabel(reservation: Pick<Reservation, "roomNumber">): string {
+  return `Room ${reservation.roomNumber}`;
 }
 
 export function canCancelReservation(reservation: Reservation): boolean {

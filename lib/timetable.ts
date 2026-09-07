@@ -27,8 +27,8 @@ export function formatScheduleRange(schedule: Pick<Schedule, "startTime" | "endT
   return `${formatScheduleTime(schedule.startTime)} - ${formatScheduleTime(schedule.endTime)}`;
 }
 
-export function roomLabel(schedule: Pick<Schedule, "roomNumber" | "roomName">): string {
-  return schedule.roomName ? `${schedule.roomNumber} - ${schedule.roomName}` : `Room ${schedule.roomNumber}`;
+export function roomLabel(schedule: Pick<Schedule, "roomNumber">): string {
+  return `Room ${schedule.roomNumber}`;
 }
 
 export function sortSchedules(a: Schedule, b: Schedule): number {
