@@ -7,13 +7,17 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getClubs, getMyClubs } from "@/lib/api/clubs";
 import { clubErrorMessage, membershipLabel } from "@/lib/clubs";
 import type { Club, MyClub } from "@/lib/types/clubs";
 
+type MembershipFilter = "all" | "joined" | "not-joined";
+
 export default function ClubsPage() {
   const [q, setQ] = useState("");
+  const [membershipFilter, setMembershipFilter] = useState<MembershipFilter>("all");
   const [clubs, setClubs] = useState<Club[]>([]);
   const [myClubs, setMyClubs] = useState<MyClub[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,13 +62,18 @@ export default function ClubsPage() {
     };
   }, []);
 
+  const joinedClubIds = useMemo(() => new Set(myClubs.map((membership) => membership.clubId)), [myClubs]);
+
   const shown = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return clubs;
-    return clubs.filter((club) =>
-      `${club.clubName} ${club.description ?? ""} ${club.leaderName}`.toLowerCase().includes(query),
-    );
-  }, [clubs, q]);
+    return clubs.filter((club) => {
+      const joined = joinedClubIds.has(club.clubId);
+      if (membershipFilter === "joined" && !joined) return false;
+      if (membershipFilter === "not-joined" && joined) return false;
+      if (!query) return true;
+      return `${club.clubName} ${club.description ?? ""} ${club.leaderName}`.toLowerCase().includes(query);
+    });
+  }, [clubs, q, membershipFilter, joinedClubIds]);
 
   return (
     <div>
@@ -87,13 +96,26 @@ export default function ClubsPage() {
         </div>
       )}
 
-      <div className="mb-6 max-w-80">
-        <Input
-          icon={<Search size={16} />}
-          placeholder="Search clubs"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+      <div className="mb-6 grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <Field label="Search">
+          <Input
+            icon={<Search size={16} />}
+            placeholder="Search clubs"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </Field>
+        <Field label="Membership">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={membershipFilter}
+            onChange={(event) => setMembershipFilter(event.target.value as MembershipFilter)}
+          >
+            <option value="all">All clubs</option>
+            <option value="joined">Clubs I've joined</option>
+            <option value="not-joined">Clubs I haven't joined</option>
+          </select>
+        </Field>
       </div>
 
       <Card padding={16} className="mb-6">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ClipboardCheck,
+  ClipboardList,
   DoorOpen,
   GraduationCap,
   ListChecks,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { getAdminDashboardSummary, type AdminDashboardSummary } from "@/lib/api/admin-dashboard";
 import { ApiError } from "@/lib/api/client";
+import { getAdminReservations } from "@/lib/api/reservations";
 
 const quickLinks = [
   { href: "/admin/approvals", label: "Reservations", icon: ClipboardCheck },
@@ -28,16 +30,21 @@ const quickLinks = [
 
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
+  const [totalReservations, setTotalReservations] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadSummary = () => {
     setLoading(true);
     setError(null);
-    getAdminDashboardSummary()
-      .then(setSummary)
+    Promise.all([getAdminDashboardSummary(), getAdminReservations()])
+      .then(([summaryData, reservations]) => {
+        setSummary(summaryData);
+        setTotalReservations(reservations.length);
+      })
       .catch((err) => {
         setSummary(null);
+        setTotalReservations(null);
         setError(adminDashboardErrorMessage(err));
       })
       .finally(() => setLoading(false));
@@ -46,14 +53,16 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     let mounted = true;
 
-    getAdminDashboardSummary()
-      .then((data) => {
+    Promise.all([getAdminDashboardSummary(), getAdminReservations()])
+      .then(([summaryData, reservations]) => {
         if (!mounted) return;
-        setSummary(data);
+        setSummary(summaryData);
+        setTotalReservations(reservations.length);
       })
       .catch((err) => {
         if (!mounted) return;
         setSummary(null);
+        setTotalReservations(null);
         setError(adminDashboardErrorMessage(err));
       })
       .finally(() => {
@@ -96,13 +105,19 @@ export default function AdminDashboardPage() {
         <StatCard icon={Users} label="Users" value={value("totalUsers")} />
         <StatCard icon={GraduationCap} label="Students" value={value("totalStudents")} />
         <StatCard icon={DoorOpen} label="Rooms" value={value("totalRooms")} />
+        <StatCard icon={School} label="Clubs" value={value("totalClubs")} href="/admin/clubs" />
         <StatCard
           icon={ClipboardCheck}
           label="Pending reservations"
           value={value("pendingReservations")}
           href="/admin/approvals"
         />
-        <StatCard icon={School} label="Clubs" value={value("totalClubs")} href="/admin/clubs" />
+        <StatCard
+          icon={ClipboardList}
+          label="Total reservations"
+          value={loading ? "..." : (totalReservations ?? 0)}
+          href="/admin/approvals"
+        />
         <StatCard icon={CalendarDays} label="Upcoming events" value={value("upcomingEvents")} href="/admin/events" />
         <StatCard icon={ListChecks} label="Schedules" value={value("totalSchedules")} href="/admin/schedules" />
       </div>

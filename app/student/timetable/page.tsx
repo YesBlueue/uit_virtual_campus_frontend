@@ -31,6 +31,9 @@ type TimetableRow = Record<string, unknown> & {
 
 export default function TimetablePage() {
   const [q, setQ] = useState("");
+  const [timeFilter, setTimeFilter] = useState("");
+  const [subjectFilter, setSubjectFilter] = useState("");
+  const [roomFilter, setRoomFilter] = useState("");
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,15 +79,31 @@ export default function TimetablePage() {
     };
   }, []);
 
+  const timeOptions = useMemo(
+    () => Array.from(new Set(schedules.map(formatScheduleRange))).sort(),
+    [schedules],
+  );
+  const subjectOptions = useMemo(() => {
+    const map = new Map(schedules.map((s) => [s.subjectId, `${s.subjectCode} - ${s.subjectName}`]));
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [schedules]);
+  const roomOptions = useMemo(() => {
+    const map = new Map(schedules.map((s) => [s.roomId, roomLabel(s)]));
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [schedules]);
+
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return schedules;
-    return schedules.filter((schedule) =>
-      `${schedule.subjectCode} ${schedule.subjectName} ${schedule.roomNumber}`
+    return schedules.filter((schedule) => {
+      if (timeFilter && formatScheduleRange(schedule) !== timeFilter) return false;
+      if (subjectFilter && String(schedule.subjectId) !== subjectFilter) return false;
+      if (roomFilter && String(schedule.roomId) !== roomFilter) return false;
+      if (!query) return true;
+      return `${schedule.subjectCode} ${schedule.subjectName} ${schedule.roomNumber}`
         .toLowerCase()
-        .includes(query),
-    );
-  }, [q, schedules]);
+        .includes(query);
+    });
+  }, [q, schedules, timeFilter, subjectFilter, roomFilter]);
 
   const classesToday = getTodaysClasses(schedules).length;
   const semesterName = schedules[0]?.semesterName;
@@ -104,7 +123,7 @@ export default function TimetablePage() {
       />
 
       <Card padding={16} className="mb-4">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_220px_200px]">
           <Field label="Search">
             <Input
               icon={<Search size={16} />}
@@ -113,9 +132,48 @@ export default function TimetablePage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </Field>
-          <Button variant="secondary" iconLeft={<RefreshCw size={16} />} onClick={loadTimetable}>
-            Retry
-          </Button>
+          <Field label="Time">
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={timeFilter}
+              onChange={(event) => setTimeFilter(event.target.value)}
+            >
+              <option value="">All times</option>
+              {timeOptions.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Subject">
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={subjectFilter}
+              onChange={(event) => setSubjectFilter(event.target.value)}
+            >
+              <option value="">All subjects</option>
+              {subjectOptions.map(([subjectId, label]) => (
+                <option key={subjectId} value={subjectId}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Classroom">
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={roomFilter}
+              onChange={(event) => setRoomFilter(event.target.value)}
+            >
+              <option value="">All rooms</option>
+              {roomOptions.map(([roomId, label]) => (
+                <option key={roomId} value={roomId}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
       </Card>
 
