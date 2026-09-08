@@ -30,14 +30,21 @@ function MapLoadingGrid() {
 
 /**
  * The box + overlay-slot contract every overlay child (search, controls,
- * legend, popover) anchors to. Room.modelObjectId is how a real room record
- * will map onto a mesh in the model — not wired up yet, see campus-scene.tsx.
+ * legend, popover) anchors to. `rooms` is passed straight through to
+ * CampusScene, which maps Room.modelObjectId onto mesh names in the model
+ * for hover highlighting (see campus-scene.tsx).
  */
 export function MapPlaceholder({
   height = 460,
+  rooms = [],
+  selectedRoomId,
+  onSelectRoom,
   children,
 }: {
   height?: number | string;
+  rooms?: Room[];
+  selectedRoomId?: number | null;
+  onSelectRoom?: (room: Room) => void;
   children?: ReactNode;
 }) {
   const sceneRef = useRef<CampusSceneHandle>(null);
@@ -48,7 +55,7 @@ export function MapPlaceholder({
       className="relative overflow-hidden rounded-card border border-(--border-default) bg-gray-100"
     >
       <div className="absolute inset-0">
-        <CampusScene ref={sceneRef} />
+        <CampusScene ref={sceneRef} rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />
       </div>
       <MapControls
         onZoomIn={() => sceneRef.current?.zoomIn()}

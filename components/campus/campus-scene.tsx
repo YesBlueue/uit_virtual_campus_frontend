@@ -1,11 +1,20 @@
 "use client";
 
-import { Suspense, forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
-import { Canvas } from "@react-three/fiber";
-import { Bounds, OrbitControls, SoftShadows, useBounds, useGLTF } from "@react-three/drei";
-import { ACESFilmicToneMapping, Mesh, type DirectionalLight } from "three";
+import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Bounds, Html, OrbitControls, SoftShadows, useBounds, useGLTF } from "@react-three/drei";
+import {
+  ACESFilmicToneMapping,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+  type DirectionalLight,
+  type Object3D,
+} from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { roomDisplayName } from "@/lib/types/campus";
+import type { Room } from "@/lib/types/campus";
 
 export type CampusSceneHandle = {
   zoomIn: () => void;
@@ -13,8 +22,110 @@ export type CampusSceneHandle = {
   recenter: () => void;
 };
 
-function CampusModel() {
+const HOVER_TINT_COLOR = "#e8bf5a";
+// Same warm hue as the hover tint but more saturated/darker, so a selected
+// room still reads as "part of the same highlight system" while being
+// clearly distinguishable from a merely-hovered one.
+const SELECT_TINT_COLOR = "#e0921f";
+const CLICK_DRAG_THRESHOLD_PX = 6;
+
+// Must be a stable reference, not an inline literal: react-three-fiber
+// re-applies the camera prop (via applyProps, snapping position/fov back)
+// whenever it isn't shallow-equal to the previous render's object — an
+// inline `{ ..., position: [...] }` is a brand-new object+array every
+// render, which would reset the camera on every re-render of CampusScene
+// (e.g. whenever the `rooms` prop changes).
+const INITIAL_CAMERA = { fov: 50, near: 0.1, far: 5000, position: [0, 150, 250] as [number, number, number] };
+
+/**
+ * A room "subfolder" in the GLB is any node whose *parent* is one of the
+ * per-building `Building_N_Rooms` groups (confirmed: every child of those
+ * groups is itself a group, never a stray leaf mesh — so this rule alone is
+ * enough to find the whole room, not just whichever single mesh the raycast
+ * happened to hit).
+ */
+function resolveRoomGroup(object: Object3D): Object3D | null {
+  let node: Object3D | null = object;
+  while (node) {
+    if (node.parent && /_Rooms$/.test(node.parent.name)) return node;
+    node = node.parent;
+  }
+  return null;
+}
+
+// Overlay meshes (unlit MeshBasicMaterial, matched 1:1 to the room's real
+// meshes, offset only in the depth buffer via polygonOffset — never scaled
+// and never cloning/mutating the room's real material) rather than tinting
+// the room's own PBR material directly: cloning that material crashed
+// shader compilation under drei's SoftShadows in a previous attempt, and a
+// scaled duplicate visibly drifted off the room's actual box since
+// Blockbench meshes often have an off-center local pivot. See
+// feature-3d-room-highlight memory for the full incident notes.
+function createTintOverlays(group: Object3D, color: string, opacity: number, polygonOffset: number): Mesh[] {
+  // Snapshot the mesh list before mutating: Object3D.traverse() re-reads
+  // children.length after the callback runs, so a mesh added mid-traversal
+  // (also instanceof Mesh) gets visited too, adding another to itself,
+  // forever — infinite recursion. Collect first, mutate after.
+  // Skip overlays already added by the other tint layer (a room can be hovered
+  // and selected at once): they're Meshes too, so tinting them would stack a
+  // new overlay on every hover/select cycle, growing without bound and padding
+  // the raycast with duplicate hits at an identical distance.
+  const meshes: Mesh[] = [];
+  group.traverse((child) => {
+    if (child instanceof Mesh && !child.userData.tintOverlay) meshes.push(child);
+  });
+  return meshes.map((child) => {
+    const overlayMesh = new Mesh(
+      child.geometry,
+      new MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: polygonOffset,
+        polygonOffsetUnits: polygonOffset,
+      }),
+    );
+    overlayMesh.userData.tintOverlay = true;
+    // Purely decorative — never let it answer a raycast, or it competes with the
+    // real room mesh it sits on at an identical hit distance.
+    overlayMesh.raycast = () => {};
+    child.add(overlayMesh);
+    return overlayMesh;
+  });
+}
+
+function removeTintOverlays(meshes: Mesh[]) {
+  meshes.forEach((overlayMesh) => {
+    overlayMesh.parent?.remove(overlayMesh);
+    (overlayMesh.material as MeshBasicMaterial).dispose();
+  });
+}
+
+function CampusModel({
+  rooms,
+  selectedRoomId,
+  onSelectRoom,
+}: {
+  rooms: Room[];
+  selectedRoomId?: number | null;
+  onSelectRoom?: (room: Room) => void;
+}) {
   const { scene } = useGLTF("/campus.glb");
+  const hoverGroupRef = useRef<Object3D | null>(null);
+  const hoverMeshesRef = useRef<Mesh[]>([]);
+  const [hover, setHover] = useState<{ room: Room; point: Vector3 } | null>(null);
+  const selectGroupRef = useRef<Object3D | null>(null);
+  const selectMeshesRef = useRef<Mesh[]>([]);
+  const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
+  const roomByObjectId = useMemo(() => {
+    const map = new Map<string, Room>();
+    for (const room of rooms) {
+      if (room.modelObjectId) map.set(room.modelObjectId, room);
+    }
+    return map;
+  }, [rooms]);
 
   useEffect(() => {
     scene.traverse((child) => {
@@ -25,7 +136,100 @@ function CampusModel() {
     });
   }, [scene]);
 
-  return <primitive object={scene} />;
+  function clearHoverTint() {
+    removeTintOverlays(hoverMeshesRef.current);
+    hoverMeshesRef.current = [];
+    hoverGroupRef.current = null;
+    setHover(null);
+  }
+
+  function applyHoverTint(group: Object3D, room: Room, point: Vector3) {
+    if (hoverGroupRef.current === group) {
+      setHover({ room, point });
+      return;
+    }
+    clearHoverTint();
+    hoverMeshesRef.current = createTintOverlays(group, HOVER_TINT_COLOR, 0.35, -4);
+    hoverGroupRef.current = group;
+    setHover({ room, point });
+  }
+
+  function clearSelectTint() {
+    removeTintOverlays(selectMeshesRef.current);
+    selectMeshesRef.current = [];
+    selectGroupRef.current = null;
+  }
+
+  function applySelectTint(group: Object3D) {
+    if (selectGroupRef.current === group) return;
+    clearSelectTint();
+    // Larger polygon offset than the hover tint so a room that's both
+    // selected and hovered doesn't z-fight between the two overlay layers.
+    selectMeshesRef.current = createTintOverlays(group, SELECT_TINT_COLOR, 0.45, -6);
+    selectGroupRef.current = group;
+  }
+
+  useEffect(() => clearHoverTint, []);
+  useEffect(() => clearSelectTint, []);
+
+  // Keeps the 3D highlight in sync when a room is selected via search
+  // instead of a click in the model.
+  useEffect(() => {
+    const room = rooms.find((r) => r.roomId === selectedRoomId);
+    const group = room?.modelObjectId ? scene.getObjectByName(room.modelObjectId) : null;
+    if (group) applySelectTint(group);
+    else clearSelectTint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRoomId, rooms, scene]);
+
+  return (
+    <>
+      <primitive
+        object={scene}
+        onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          const group = resolveRoomGroup(event.object);
+          const room = group ? roomByObjectId.get(group.name) : undefined;
+          if (group && room) applyHoverTint(group, room, event.point);
+          else clearHoverTint();
+        }}
+        onPointerOut={() => clearHoverTint()}
+        onPointerDown={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          pointerDownPos.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
+        }}
+        onPointerUp={(event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          const down = pointerDownPos.current;
+          pointerDownPos.current = null;
+          if (!down) return;
+          // Distinguish a click from an OrbitControls drag/rotate ourselves:
+          // three.js's built-in onClick heuristic was unreliable here in a
+          // scene that also has OrbitControls fighting for the same pointer
+          // (a real mouse/trackpad click almost always moves a pixel or two).
+          const dx = event.nativeEvent.clientX - down.x;
+          const dy = event.nativeEvent.clientY - down.y;
+          if (Math.hypot(dx, dy) > CLICK_DRAG_THRESHOLD_PX) return;
+          const group = resolveRoomGroup(event.object);
+          const room = group ? roomByObjectId.get(group.name) : undefined;
+          if (room) onSelectRoom?.(room);
+        }}
+      />
+      {hover && (
+        // drei's `pointerEvents` prop is a no-op without `transform` (it's only
+        // applied to the transform-mode inner div), so the tooltip defaulted to
+        // pointer-events:auto and sat on top of the cursor — swallowing the
+        // pointerup that click-to-select depends on, and bouncing the canvas
+        // between pointerover/pointerout (the hover flicker). Set it for real on
+        // both the wrapper drei creates and the div it renders.
+        <Html position={hover.point} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
+          <div className="-translate-y-8 rounded-control border border-(--border-default) bg-gray-0 px-2 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
+            {roomDisplayName(hover.room)}
+          </div>
+        </Html>
+      )}
+    </>
+  );
 }
 
 /** Reads the <Bounds> API from inside the canvas so recenter can re-run the same auto-fit as the initial load. */
@@ -42,7 +246,10 @@ function RecenterHandle({ recenterRef }: { recenterRef: MutableRefObject<(() => 
   return null;
 }
 
-export const CampusScene = forwardRef<CampusSceneHandle>(function CampusScene(_props, ref) {
+export const CampusScene = forwardRef<
+  CampusSceneHandle,
+  { rooms?: Room[]; selectedRoomId?: number | null; onSelectRoom?: (room: Room) => void }
+>(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom }, ref) {
   const keyLightRef = useRef<DirectionalLight>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
@@ -81,7 +288,7 @@ export const CampusScene = forwardRef<CampusSceneHandle>(function CampusScene(_p
 
   return (
     <Canvas
-      camera={{ fov: 50, near: 0.1, far: 5000, position: [0, 150, 250] }}
+      camera={INITIAL_CAMERA}
       dpr={[1, 1.5]}
       shadows
       gl={{ toneMapping: ACESFilmicToneMapping }}
@@ -94,9 +301,17 @@ export const CampusScene = forwardRef<CampusSceneHandle>(function CampusScene(_p
       <Suspense fallback={null}>
         {/* Frames the camera from the model's real bounding box at runtime,
             so it doesn't matter whether the Blockbench export is Y-up or
-            unusually scaled — no per-model camera numbers to hand-tune. */}
-        <Bounds fit clip observe margin={0.85}>
-          <CampusModel />
+            unusually scaled — no per-model camera numbers to hand-tune.
+
+            Deliberately NOT `observe`: that re-runs the fit every time Bounds'
+            effect re-runs, and its dep list includes react-three-fiber's `size`
+            object, whose identity changes on re-render even when width/height
+            are unchanged. Selecting a room re-renders this tree, so `observe`
+            snapped the camera back to the initial framing on every click.
+            Fitting once on load is what we actually want; the Recenter button
+            re-runs it on demand. */}
+        <Bounds fit clip margin={0.85}>
+          <CampusModel rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />
           <RecenterHandle recenterRef={recenterRef} />
         </Bounds>
       </Suspense>
