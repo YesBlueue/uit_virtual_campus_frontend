@@ -234,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             studentNumber: pending.studentNumber,
             academicGroupId: pending.academicGroupId,
             phone: pending.phone,
+            electiveCourseOfferingId: pending.electiveCourseOfferingId ?? null,
           },
           data.session.access_token,
         );
@@ -266,6 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       studentNumber: input.studentNumber.trim(),
       academicGroupId: input.academicGroupId,
       phone: input.phone?.trim() || null,
+      electiveCourseOfferingId: input.electiveCourseOfferingId ?? null,
     };
 
     try {
