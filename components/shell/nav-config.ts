@@ -62,7 +62,6 @@ export const ADMIN_NAV: NavGroup[] = [
         href: "/admin/approvals",
         icon: ClipboardCheck,
         label: "Reservations",
-        badge: 2,
       },
     ],
   },

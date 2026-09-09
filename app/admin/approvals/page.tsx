@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -25,6 +25,7 @@ import {
   reservationStatusTone,
   roomReservationLabel,
 } from "@/lib/reservations";
+import { useNotifications } from "@/lib/notifications";
 import type { Room } from "@/lib/types/campus";
 import type { Reservation, ReservationStatus } from "@/lib/types/reservations";
 
@@ -57,8 +58,9 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
+  const notifications = useNotifications();
 
-  const loadRows = (nextTab = tab, nextDateFilter = dateFilter, nextRoomFilter = roomFilter) => {
+  const loadRows = useCallback((nextTab = tab, nextDateFilter = dateFilter, nextRoomFilter = roomFilter) => {
     setLoading(true);
     setError(null);
     getAdminReservations({
@@ -72,7 +74,7 @@ export default function ApprovalsPage() {
         setError(reservationErrorMessage(err));
       })
       .finally(() => setLoading(false));
-  };
+  }, [dateFilter, roomFilter, tab]);
 
   useEffect(() => {
     let mounted = true;
@@ -97,6 +99,14 @@ export default function ApprovalsPage() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const notification = notifications.latestNotification;
+    if (!notification || notification.entityType !== "RESERVATION") return;
+    if (notification.type !== "RESERVATION_SUBMITTED" && notification.type !== "RESERVATION_CANCELLED") return;
+
+    Promise.resolve().then(() => loadRows());
+  }, [loadRows, notifications.latestNotification]);
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -133,6 +143,7 @@ export default function ApprovalsPage() {
           tone: action === "approve" ? "success" : "error",
           text: `Reservation ${reservation.reservationId} ${action === "approve" ? "approved" : "rejected"}.`,
         });
+        window.dispatchEvent(new Event("admin-reservations-changed"));
       })
       .catch((err) => setNotice({ tone: "error", text: reservationErrorMessage(err) }))
       .finally(() => setActingId(null));

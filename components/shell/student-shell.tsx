@@ -12,10 +12,18 @@ import { STUDENT_NAV } from "./nav-config";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { getMyClubs } from "@/lib/api/clubs";
 import { formatAcademicGroup } from "@/lib/academic-groups";
-import { studentNotifications } from "@/lib/data";
+import { NotificationsProvider, useNotifications } from "@/lib/notifications";
 import type { MyClub } from "@/lib/types/clubs";
 
 export function StudentShell({ children }: { children: ReactNode }) {
+  return (
+    <NotificationsProvider>
+      <StudentShellContent>{children}</StudentShellContent>
+    </NotificationsProvider>
+  );
+}
+
+function StudentShellContent({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, logout } = useAuth();
@@ -23,6 +31,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   const [collapsed, setCollapsed] = useState(false);
   const [managedClubs, setManagedClubs] = useState<MyClub[]>([]);
+  const notifications = useNotifications();
 
   const fullBleed = pathname === "/student/messages";
   const initials = getInitials(user?.fullName ?? user?.email ?? "UIT User");
@@ -66,14 +75,20 @@ export function StudentShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-screen flex-col bg-gray-0">
       <Topbar
         userInitials={initials}
-        notifications={studentNotifications.filter((n) => n.unread).length}
+        notifications={notifications.unreadCount}
         collapsed={collapsed}
         onNotifications={() => toggle("notifications")}
         onProfile={() => toggle("profile")}
         search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}
       />
       {menu === "notifications" && (
-        <NotificationMenu items={studentNotifications} onClose={() => setMenu(null)} />
+        <NotificationMenu
+          items={notifications.items}
+          role="student"
+          onMarkRead={notifications.markRead}
+          onMarkAllRead={notifications.markAllRead}
+          onClose={() => setMenu(null)}
+        />
       )}
       {menu === "profile" && (
         <ProfileMenu

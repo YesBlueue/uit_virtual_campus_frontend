@@ -112,8 +112,8 @@ export default function ClubsPage() {
             onChange={(event) => setMembershipFilter(event.target.value as MembershipFilter)}
           >
             <option value="all">All clubs</option>
-            <option value="joined">Clubs I've joined</option>
-            <option value="not-joined">Clubs I haven't joined</option>
+            <option value="joined">Clubs I&apos;ve joined</option>
+            <option value="not-joined">Clubs I haven&apos;t joined</option>
           </select>
         </Field>
       </div>
