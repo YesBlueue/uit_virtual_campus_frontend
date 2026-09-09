@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table } from "@/components/ui/table";
@@ -28,7 +29,7 @@ import type { Schedule, Semester } from "@/lib/types/timetable";
 type TimetableRow = Record<string, unknown> & {
   id: number;
   time: string;
-  subject: string;
+  subject: ReactNode;
   room: string;
 };
 
@@ -242,7 +243,12 @@ export default function TimetablePage() {
               .map((schedule): TimetableRow => ({
                 id: schedule.scheduleId,
                 time: formatScheduleRange(schedule),
-                subject: `${schedule.subjectCode} - ${schedule.subjectName}`,
+                subject: (
+                  <span className="flex min-w-[220px] flex-wrap items-center gap-2">
+                    <span>{schedule.subjectCode} - {schedule.subjectName}</span>
+                    {schedule.courseType === "ELECTIVE" && <Badge tone="info">Elective</Badge>}
+                  </span>
+                ),
                 room: roomLabel(schedule),
               })),
           })).filter(({ dayRows }) => dayRows.length > 0);

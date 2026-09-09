@@ -1,5 +1,7 @@
 import type { AcademicGroup } from "@/lib/api/me";
 
+export type CourseOfferingType = "MANDATORY" | "ELECTIVE";
+
 export interface Schedule {
   scheduleId: number;
   offeringId: number;
@@ -20,6 +22,7 @@ export interface Schedule {
   dayName: string;
   startTime: string;
   endTime: string;
+  courseType?: CourseOfferingType;
 }
 
 export interface Semester {
@@ -38,6 +41,7 @@ export interface Subject {
 
 export interface CourseOffering {
   offeringId: number;
+  type?: CourseOfferingType;
   semesterId: number;
   semesterName: string;
   academicGroup: AcademicGroup;
@@ -50,6 +54,7 @@ export interface CourseOfferingRequest {
   semesterId: number;
   academicGroupId: number;
   subjectId: number;
+  type?: CourseOfferingType;
 }
 
 export interface ScheduleRequest {

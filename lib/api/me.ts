@@ -45,6 +45,7 @@ export interface StudentOnboardingRequest {
   studentNumber: string;
   academicGroupId: number;
   phone?: string | null;
+  electiveCourseOfferingId?: number | null;
 }
 
 export function getCurrentUser(accessToken?: string): Promise<CurrentUser> {
