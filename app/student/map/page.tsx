@@ -8,10 +8,14 @@ import { MapPlaceholder, RoomDetailPopover, VenueEventPopover } from "@/componen
 import { Select } from "@/components/ui/select";
 import { getRoom, getRooms } from "@/lib/api/campus";
 import { getUpcomingEvents } from "@/lib/api/events";
+import { getCurrentRoomOccupancy } from "@/lib/api/reservations";
 import { eventErrorMessage } from "@/lib/events";
-import { isEventVenue } from "@/lib/types/campus";
+import { isEventVenue, isReservableRoom } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import type { Event } from "@/lib/types/events";
+
+const RESERVABLE_FILTER = "Currently Reservable Rooms";
+const OCCUPIED_FILTER = "Currently Occupied Rooms";
 
 export default function CampusMapPage() {
   const router = useRouter();
@@ -22,7 +26,10 @@ export default function CampusMapPage() {
   const [venueEvents, setVenueEvents] = useState<Event[]>([]);
   const [venueEventsLoading, setVenueEventsLoading] = useState(false);
   const [venueEventsError, setVenueEventsError] = useState<string | null>(null);
-  const [roomTypeFilter, setRoomTypeFilter] = useState("");
+  const [roomFilter, setRoomFilter] = useState("");
+  // null = not loaded yet (occupancy-based filter options render as empty
+  // until this resolves, same as any other room selected while data is loading).
+  const [occupiedRoomIds, setOccupiedRoomIds] = useState<Set<number> | null>(null);
 
   // Built from whatever's actually in the data rather than hardcoded — the
   // live room_type vocabulary doesn't match any fixed enum (see
@@ -31,20 +38,34 @@ export default function CampusMapPage() {
     () => Array.from(new Set(rooms.map((r) => r.roomType).filter((t): t is string => !!t))).sort(),
     [rooms],
   );
-  // The scene doesn't need to know *why* a room is highlighted — just which
-  // ones are, as plain ids — so this stays a room-type-only concept here and
-  // CampusScene stays reusable for whatever filter comes next (e.g. currently
-  // reservable/occupied).
+  // The scene (and search box) don't need to know *why* a room is highlighted
+  // — just which ones are, as plain ids — so CampusScene stays reusable for
+  // whatever filter comes next.
   const highlightedRoomIds = useMemo(() => {
-    if (!roomTypeFilter) return undefined;
-    return new Set(rooms.filter((r) => r.roomType === roomTypeFilter).map((r) => r.roomId));
-  }, [rooms, roomTypeFilter]);
+    if (roomFilter === RESERVABLE_FILTER) {
+      if (!occupiedRoomIds) return undefined;
+      return new Set(
+        rooms.filter((r) => isReservableRoom(r) && !occupiedRoomIds.has(r.roomId)).map((r) => r.roomId),
+      );
+    }
+    if (roomFilter === OCCUPIED_FILTER) {
+      if (!occupiedRoomIds) return undefined;
+      return new Set(rooms.filter((r) => occupiedRoomIds.has(r.roomId)).map((r) => r.roomId));
+    }
+    if (!roomFilter) return undefined;
+    return new Set(rooms.filter((r) => r.roomType === roomFilter).map((r) => r.roomId));
+  }, [rooms, roomFilter, occupiedRoomIds]);
 
   useEffect(() => {
     let mounted = true;
     getRooms()
       .then((data) => {
         if (mounted) setRooms(data);
+      })
+      .catch(() => {});
+    getCurrentRoomOccupancy()
+      .then((data) => {
+        if (mounted) setOccupiedRoomIds(new Set(data.occupiedRoomIds));
       })
       .catch(() => {});
     return () => {
@@ -75,6 +96,12 @@ export default function CampusMapPage() {
       .catch(() => setDetailError("Room details could not be loaded."))
       .finally(() => setDetailLoading(false));
 
+    // Refreshed on every selection, not just page load, so the status badge
+    // doesn't go stale if the map's been open a while before a room is clicked.
+    getCurrentRoomOccupancy()
+      .then((data) => setOccupiedRoomIds(new Set(data.occupiedRoomIds)))
+      .catch(() => {});
+
     if (isEventVenue(room)) loadVenueEvents();
   };
 
@@ -89,17 +116,15 @@ export default function CampusMapPage() {
         onSelectRoom={selectRoom}
         highlightedRoomIds={highlightedRoomIds}
       >
-        <div className="absolute top-4 left-4 flex w-[520px] max-w-[calc(100%-32px)] gap-2">
+        <div className="absolute top-4 left-4 flex w-[560px] max-w-[calc(100%-32px)] gap-2">
           <div className="min-w-0 flex-1">
-            <SearchAutocomplete onSelect={selectRoom} roomTypeFilter={roomTypeFilter || undefined} />
+            <SearchAutocomplete onSelect={selectRoom} highlightedRoomIds={highlightedRoomIds} />
           </div>
-          <div className="w-44 shrink-0">
+          <div className="w-52 shrink-0">
             <Select
-              options={["All room types", ...roomTypeOptions]}
-              value={roomTypeFilter || "All room types"}
-              onChange={(event) =>
-                setRoomTypeFilter(event.target.value === "All room types" ? "" : event.target.value)
-              }
+              options={["All rooms", RESERVABLE_FILTER, OCCUPIED_FILTER, ...roomTypeOptions]}
+              value={roomFilter || "All rooms"}
+              onChange={(event) => setRoomFilter(event.target.value === "All rooms" ? "" : event.target.value)}
             />
           </div>
         </div>
@@ -117,9 +142,11 @@ export default function CampusMapPage() {
             />
           ) : (
             <RoomDetailPopover
+              key={selected.roomId}
               room={selected}
               loading={detailLoading}
               error={detailError}
+              occupiedRoomIds={occupiedRoomIds ?? undefined}
               onReserve={() => router.push(`/student/reservations?roomId=${selected.roomId}`)}
               onRetry={() => selectRoom(selected)}
               onClose={() => setSelected(null)}

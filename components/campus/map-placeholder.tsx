@@ -1,13 +1,22 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { CalendarClock, Info, Locate, Minus, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { checkRoomAvailability } from "@/lib/api/reservations";
+import { getSchedules, getSemesters } from "@/lib/api/timetable";
 import { eventContextLabel, formatEventDateTimeRange } from "@/lib/events";
+import { formatLocalTime, myanmarTimeInput, todayMyanmarDateInput, UIT_PERIODS } from "@/lib/time";
+import { findActiveSemester, ISO_WEEKDAYS } from "@/lib/timetable";
 import { isReservableRoom, roomDisplayName, roomLocationLabel } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import type { Event } from "@/lib/types/events";
+import type { AvailabilityConflict } from "@/lib/types/reservations";
+import type { Schedule } from "@/lib/types/timetable";
+import { cn } from "@/lib/utils";
 import type { CampusSceneHandle } from "./campus-scene";
+
+const SCHEDULE_WEEKDAYS = ISO_WEEKDAYS.slice(0, 5); // Mon-Fri, out of the 5 the user asked for
 
 // The 4.7MB model and three.js itself have no business in the server bundle —
 // ssr:false is only legal because this file is already a Client Component.
@@ -107,10 +116,35 @@ function MapControls({
   );
 }
 
+type RoomStatus = "not-reservable" | "occupied" | "available";
+
+// "Occupied"/"Available" only ever reflect this exact instant — no look-ahead
+// (a room mid-class right now can still be reserved for a later slot; see
+// the Reserve button below, which is deliberately NOT gated on this status).
+// Kept in lockstep with the "Currently Reservable Rooms" map filter, which
+// uses the identical isReservableRoom + occupiedRoomIds combination.
+function roomStatus(room: Room, occupiedRoomIds?: Set<number>): RoomStatus {
+  if (!isReservableRoom(room)) return "not-reservable";
+  return occupiedRoomIds?.has(room.roomId) ? "occupied" : "available";
+}
+
+const STATUS_LABEL: Record<RoomStatus, string> = {
+  "not-reservable": "Not Reservable",
+  occupied: "Occupied",
+  available: "Available",
+};
+
+const STATUS_TONE: Record<RoomStatus, "neutral" | "error" | "success"> = {
+  "not-reservable": "neutral",
+  occupied: "error",
+  available: "success",
+};
+
 export function RoomDetailPopover({
   room,
   loading,
   error,
+  occupiedRoomIds,
   onReserve,
   onClose,
   onRetry,
@@ -118,10 +152,61 @@ export function RoomDetailPopover({
   room: Room;
   loading?: boolean;
   error?: string | null;
+  /** Same set the map filter uses — drives the Occupied/Available half of the status badge. */
+  occupiedRoomIds?: Set<number>;
   onReserve: () => void;
   onClose: () => void;
   onRetry?: () => void;
 }) {
+  const status = roomStatus(room, occupiedRoomIds);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [conflicts, setConflicts] = useState<AvailabilityConflict[]>([]);
+  const [infoLoading, setInfoLoading] = useState(false);
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const [weekSchedule, setWeekSchedule] = useState<Schedule[]>([]);
+  const [weekLoading, setWeekLoading] = useState(false);
+  const [weekError, setWeekError] = useState<string | null>(null);
+
+  function toggleInfo() {
+    if (infoOpen) {
+      setInfoOpen(false);
+      return;
+    }
+    setInfoOpen(true);
+    if (status === "occupied") {
+      setInfoLoading(true);
+      setInfoError(null);
+      const now = myanmarTimeInput();
+      checkRoomAvailability(room.roomId, todayMyanmarDateInput(), now, now)
+        .then((data) => setConflicts(data.conflicts))
+        .catch(() => setInfoError("Could not load occupancy details."))
+        .finally(() => setInfoLoading(false));
+    }
+    // Schedule only — reservations are one-off and don't belong on a weekly
+    // grid the same way. Not gated on current occupied/available status: an
+    // Available room right now can still be busy later today or on other days.
+    if (isReservableRoom(room)) {
+      setWeekLoading(true);
+      setWeekError(null);
+      Promise.all([getSemesters(), getSchedules({ roomId: room.roomId })])
+        .then(([semesters, schedules]) => {
+          const active = findActiveSemester(semesters);
+          setWeekSchedule(active ? schedules.filter((s) => s.semesterId === active.semesterId) : schedules);
+        })
+        .catch(() => setWeekError("Could not load the weekly schedule."))
+        .finally(() => setWeekLoading(false));
+    }
+  }
+
+  function isPeriodBusy(dayValue: number, period: (typeof UIT_PERIODS)[number]) {
+    return weekSchedule.some(
+      (s) =>
+        s.dayOfWeek === dayValue &&
+        formatLocalTime(s.startTime) < period.endTime &&
+        formatLocalTime(s.endTime) > period.startTime,
+    );
+  }
+
   return (
     <div className="absolute right-4 bottom-4 w-80 max-w-[calc(100%-32px)] rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
@@ -139,6 +224,12 @@ export function RoomDetailPopover({
         >
           <X size={18} />
         </button>
+      </div>
+
+      <div className="mt-2">
+        <Badge tone={STATUS_TONE[status]} dot>
+          {STATUS_LABEL[status]}
+        </Badge>
       </div>
 
       {loading ? (
@@ -168,11 +259,78 @@ export function RoomDetailPopover({
         <Button size="sm" fullWidth onClick={onReserve} disabled={!isReservableRoom(room)}>
           Reserve
         </Button>
-        {/* Info button: intentionally no behavior yet, per explicit request. */}
-        <Button size="sm" variant="secondary" iconLeft={<Info size={14} />}>
+        <Button size="sm" variant="secondary" iconLeft={<Info size={14} />} onClick={toggleInfo}>
           Info
         </Button>
       </div>
+
+      {infoOpen && (
+        <div className="mt-3 rounded-card border border-(--border-default) bg-gray-50 p-3 text-small">
+          <div className="text-ink">{room.description ?? "No description available."}</div>
+          {status === "occupied" &&
+            (infoLoading ? (
+              <div className="mt-2 h-3 w-2/3 animate-pulse rounded-full bg-gray-200" />
+            ) : infoError ? (
+              <div className="mt-2 text-error">{infoError}</div>
+            ) : (
+              conflicts.length > 0 && (
+                <ul className="mt-2 flex flex-col gap-1">
+                  {conflicts.map((conflict, index) => (
+                    <li key={index} className="text-muted">
+                      {conflict.description} - {formatLocalTime(conflict.startTime)} to{" "}
+                      {formatLocalTime(conflict.endTime)}
+                    </li>
+                  ))}
+                </ul>
+              )
+            ))}
+
+          {isReservableRoom(room) && (
+            <div className="mt-3">
+              <div className="mb-1 font-medium text-secondary">Weekly schedule</div>
+              {weekLoading ? (
+                <div className="h-28 animate-pulse rounded-control bg-gray-200" />
+              ) : weekError ? (
+                <div className="text-error">{weekError}</div>
+              ) : (
+                <table className="w-full table-fixed border-collapse text-center">
+                  <thead>
+                    <tr>
+                      <th className="w-5" />
+                      {SCHEDULE_WEEKDAYS.map((day) => (
+                        <th key={day.value} className="pb-1 font-medium text-muted">
+                          {day.label.slice(0, 3)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {UIT_PERIODS.map((period) => (
+                      <tr key={period.id}>
+                        <td className="pr-1 text-muted">{period.id}</td>
+                        {SCHEDULE_WEEKDAYS.map((day) => {
+                          const busy = isPeriodBusy(day.value, period);
+                          return (
+                            <td key={day.value} className="p-0.5">
+                              <div
+                                title={`${day.label}, ${period.label}: ${busy ? "Class scheduled" : "Free"}`}
+                                className={cn(
+                                  "h-4 rounded-sm",
+                                  busy ? "bg-error" : "border border-success-border bg-success-bg",
+                                )}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

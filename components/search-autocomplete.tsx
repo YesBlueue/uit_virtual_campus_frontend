@@ -10,19 +10,24 @@ import { roomDisplayName } from "@/lib/types/campus";
 export function SearchAutocomplete({
   onSelect,
   placeholder = "Search rooms by name or number",
-  roomTypeFilter,
+  highlightedRoomIds,
 }: {
   onSelect?: (room: Room) => void;
   placeholder?: string;
-  /** No backend support for this — applied client-side over whatever the query already returned. */
-  roomTypeFilter?: string;
+  /**
+   * Same filter CampusScene tints green — whatever it is (room type,
+   * currently reservable/occupied, ...), the caller already resolved it to a
+   * set of room ids, so this stays a plain id filter with no backend support,
+   * applied client-side over whatever the query already returned.
+   */
+  highlightedRoomIds?: Set<number>;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const shown = roomTypeFilter ? results.filter((r) => r.roomType === roomTypeFilter) : results;
+  const shown = highlightedRoomIds ? results.filter((r) => highlightedRoomIds.has(r.roomId)) : results;
 
   useEffect(() => {
     let cancelled = false;

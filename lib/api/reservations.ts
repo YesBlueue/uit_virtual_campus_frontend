@@ -6,6 +6,7 @@ import type {
   Reservation,
   ReservationCreateRequest,
   RoomAvailability,
+  RoomOccupancy,
 } from "@/lib/types/reservations";
 
 export function checkRoomAvailability(
@@ -18,6 +19,11 @@ export function checkRoomAvailability(
   return apiFetch<RoomAvailability>(`/api/rooms/${roomId}/availability?${params.toString()}`, {
     method: "GET",
   });
+}
+
+/** Every room occupied by an official schedule or approved reservation right now. */
+export function getCurrentRoomOccupancy(): Promise<RoomOccupancy> {
+  return apiFetch<RoomOccupancy>("/api/rooms/availability", { method: "GET" });
 }
 
 export function createReservation(request: ReservationCreateRequest): Promise<Reservation> {

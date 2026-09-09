@@ -16,6 +16,12 @@ export interface RoomAvailability {
   conflicts: AvailabilityConflict[];
 }
 
+export interface RoomOccupancy {
+  date: string;
+  time: string;
+  occupiedRoomIds: number[];
+}
+
 export interface Reservation {
   reservationId: number;
   userId: string;
