@@ -1,5 +1,5 @@
-import type { Schedule } from "@/lib/types/timetable";
-import { formatLocalTime, localTimeKey, myanmarIsoWeekday, myanmarTimeInput } from "@/lib/time";
+import type { Schedule, Semester } from "@/lib/types/timetable";
+import { formatLocalTime, localTimeKey, myanmarIsoWeekday, myanmarTimeInput, todayMyanmarDateInput } from "@/lib/time";
 
 export const ISO_WEEKDAYS = [
   { value: 1, label: "Monday" },
@@ -61,6 +61,13 @@ export function getNextClass(schedules: Schedule[], date = new Date()): Schedule
   }
 
   return null;
+}
+
+// Mirrors the backend's "current semester" resolution (start <= today <= end)
+// so viewing another year/section's timetable stays scoped to one term instead
+// of mixing schedules from back-to-back semesters together.
+export function findActiveSemester(semesters: Semester[], today = todayMyanmarDateInput()): Semester | null {
+  return semesters.find((semester) => semester.startDate <= today && today <= semester.endDate) ?? null;
 }
 
 export function timetableErrorMessage(error: unknown): string {

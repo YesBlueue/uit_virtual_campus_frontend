@@ -9,9 +9,11 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table } from "@/components/ui/table";
 import { useAuth } from "@/components/auth/auth-provider";
-import { getMyTimetable } from "@/lib/api/timetable";
+import { getAcademicGroups } from "@/lib/api/campus";
+import { getMyTimetable, getSchedules, getSemesters } from "@/lib/api/timetable";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import {
+  findActiveSemester,
   formatScheduleRange,
   getTodaysClasses,
   ISO_WEEKDAYS,
@@ -20,7 +22,8 @@ import {
   sortSchedules,
   timetableErrorMessage,
 } from "@/lib/timetable";
-import type { Schedule } from "@/lib/types/timetable";
+import type { AcademicGroup } from "@/lib/api/me";
+import type { Schedule, Semester } from "@/lib/types/timetable";
 
 type TimetableRow = Record<string, unknown> & {
   id: number;
@@ -31,19 +34,47 @@ type TimetableRow = Record<string, unknown> & {
 
 export default function TimetablePage() {
   const [q, setQ] = useState("");
-  const [timeFilter, setTimeFilter] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [roomFilter, setRoomFilter] = useState("");
+  // Empty = "my timetable" (own group, via /timetable/me). A non-empty value
+  // is another academic group's schedule, fetched separately below since
+  // getMyTimetable() only ever returns the signed-in student's own group.
+  const [groupFilter, setGroupFilter] = useState("");
+  const [academicGroups, setAcademicGroups] = useState<AcademicGroup[]>([]);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { user } = useAuth();
   const academicGroup = user?.studentProfile?.academicGroup;
 
+  useEffect(() => {
+    Promise.all([getAcademicGroups(), getSemesters()])
+      .then(([groups, semesterData]) => {
+        setAcademicGroups(groups);
+        setSemesters(semesterData);
+      })
+      .catch(() => {
+        // The year/section filter just stays empty if this fails; the default
+        // "my timetable" view doesn't depend on either list.
+      });
+  }, []);
+
+  // Scopes the other-group view to one term, same as /timetable/me already
+  // does server-side, so schedules from back-to-back semesters don't get
+  // mixed into the same day/time grid with no way to tell them apart.
+  const activeSemester = useMemo(() => findActiveSemester(semesters), [semesters]);
+
+  const fetchSchedules = useCallback(() => {
+    return groupFilter
+      ? getSchedules({ academicGroupId: Number(groupFilter), semesterId: activeSemester?.semesterId })
+      : getMyTimetable();
+  }, [groupFilter, activeSemester]);
+
   const loadTimetable = useCallback(() => {
     setLoading(true);
     setError(null);
-    getMyTimetable()
+    fetchSchedules()
       .then((data) => {
         setSchedules([...data].sort(sortSchedules));
       })
@@ -54,15 +85,16 @@ export default function TimetablePage() {
       .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [fetchSchedules]);
 
   useEffect(() => {
     let mounted = true;
 
-    getMyTimetable()
+    fetchSchedules()
       .then((data) => {
         if (!mounted) return;
         setSchedules([...data].sort(sortSchedules));
+        setError(null);
       })
       .catch((err) => {
         if (!mounted) return;
@@ -77,12 +109,12 @@ export default function TimetablePage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [fetchSchedules]);
 
-  const timeOptions = useMemo(
-    () => Array.from(new Set(schedules.map(formatScheduleRange))).sort(),
-    [schedules],
-  );
+  const viewedGroup = groupFilter
+    ? (academicGroups.find((group) => group.groupId === Number(groupFilter)) ?? null)
+    : academicGroup;
+
   const subjectOptions = useMemo(() => {
     const map = new Map(schedules.map((s) => [s.subjectId, `${s.subjectCode} - ${s.subjectName}`]));
     return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
@@ -95,7 +127,6 @@ export default function TimetablePage() {
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
     return schedules.filter((schedule) => {
-      if (timeFilter && formatScheduleRange(schedule) !== timeFilter) return false;
       if (subjectFilter && String(schedule.subjectId) !== subjectFilter) return false;
       if (roomFilter && String(schedule.roomId) !== roomFilter) return false;
       if (!query) return true;
@@ -103,7 +134,7 @@ export default function TimetablePage() {
         .toLowerCase()
         .includes(query);
     });
-  }, [q, schedules, timeFilter, subjectFilter, roomFilter]);
+  }, [q, schedules, subjectFilter, roomFilter]);
 
   const classesToday = getTodaysClasses(schedules).length;
   const semesterName = schedules[0]?.semesterName;
@@ -115,7 +146,7 @@ export default function TimetablePage() {
         title="Timetable"
         description={[
           semesterName,
-          formatAcademicGroup(academicGroup),
+          formatAcademicGroup(viewedGroup),
           `${classesToday} ${classesToday === 1 ? "class" : "classes"} today`,
         ]
           .filter(Boolean)
@@ -132,16 +163,16 @@ export default function TimetablePage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </Field>
-          <Field label="Time">
+          <Field label="Year/Section">
             <select
               className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
-              value={timeFilter}
-              onChange={(event) => setTimeFilter(event.target.value)}
+              value={groupFilter}
+              onChange={(event) => setGroupFilter(event.target.value)}
             >
-              <option value="">All times</option>
-              {timeOptions.map((time) => (
-                <option key={time} value={time}>
-                  {time}
+              <option value="">My timetable</option>
+              {academicGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>
+                  {formatAcademicGroup(group)}
                 </option>
               ))}
             </select>

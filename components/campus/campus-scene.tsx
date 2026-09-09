@@ -4,6 +4,7 @@ import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, 
 import type { MutableRefObject } from "react";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { Bounds, Html, OrbitControls, SoftShadows, useBounds, useGLTF } from "@react-three/drei";
+import { AlertTriangle } from "lucide-react";
 import {
   ACESFilmicToneMapping,
   Mesh,
@@ -13,6 +14,7 @@ import {
   type Object3D,
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { Button } from "@/components/ui/button";
 import { roomDisplayName } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 
@@ -253,6 +255,7 @@ export const CampusScene = forwardRef<
   const keyLightRef = useRef<DirectionalLight>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
+  const [renderError, setRenderError] = useState(false);
 
   useEffect(() => {
     const light = keyLightRef.current;
@@ -287,36 +290,66 @@ export const CampusScene = forwardRef<
   }));
 
   return (
-    <Canvas
-      camera={INITIAL_CAMERA}
-      dpr={[1, 1.5]}
-      shadows
-      gl={{ toneMapping: ACESFilmicToneMapping }}
-    >
-      <SoftShadows size={25} samples={16} />
-      <ambientLight intensity={0.6} />
-      <hemisphereLight args={["#dfe9ff", "#463626", 0.65]} />
-      <directionalLight ref={keyLightRef} position={[50, 80, 50]} intensity={2.1} castShadow />
-      <directionalLight position={[-60, 40, -40]} intensity={0.4} />
-      <Suspense fallback={null}>
-        {/* Frames the camera from the model's real bounding box at runtime,
-            so it doesn't matter whether the Blockbench export is Y-up or
-            unusually scaled — no per-model camera numbers to hand-tune.
+    <div className="relative h-full w-full">
+      <Canvas
+        camera={INITIAL_CAMERA}
+        dpr={[1, 1.5]}
+        shadows
+        gl={{ toneMapping: ACESFilmicToneMapping }}
+        onCreated={({ gl }) => {
+          // A known drei SoftShadows race (see feature_3d_room_highlight memory)
+          // can corrupt three.js's shared shader-chunk global if this scene
+          // remounts before a prior instance's cleanup has run — e.g. navigating
+          // back to this page very quickly. When that happens every material's
+          // shader fails to compile and three.js can't recover on its own, so
+          // surface it instead of leaving a silently broken viewport. This is
+          // three.js's own hook for this (assigning it replaces, not adds to,
+          // its default console reporting — the message below replaces that).
+          let reported = false;
+          gl.debug.onShaderError = () => {
+            if (reported) return;
+            reported = true;
+            console.error(
+              "CampusScene: a material shader failed to compile — the 3D view is likely broken. Reload the page to fix it.",
+            );
+            setRenderError(true);
+          };
+        }}
+      >
+        <SoftShadows size={25} samples={16} />
+        <ambientLight intensity={0.6} />
+        <hemisphereLight args={["#dfe9ff", "#463626", 0.65]} />
+        <directionalLight ref={keyLightRef} position={[50, 80, 50]} intensity={2.1} castShadow />
+        <directionalLight position={[-60, 40, -40]} intensity={0.4} />
+        <Suspense fallback={null}>
+          {/* Frames the camera from the model's real bounding box at runtime,
+              so it doesn't matter whether the Blockbench export is Y-up or
+              unusually scaled — no per-model camera numbers to hand-tune.
 
-            Deliberately NOT `observe`: that re-runs the fit every time Bounds'
-            effect re-runs, and its dep list includes react-three-fiber's `size`
-            object, whose identity changes on re-render even when width/height
-            are unchanged. Selecting a room re-renders this tree, so `observe`
-            snapped the camera back to the initial framing on every click.
-            Fitting once on load is what we actually want; the Recenter button
-            re-runs it on demand. */}
-        <Bounds fit clip margin={0.85}>
-          <CampusModel rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />
-          <RecenterHandle recenterRef={recenterRef} />
-        </Bounds>
-      </Suspense>
-      <OrbitControls ref={controlsRef} makeDefault minDistance={0.5} maxDistance={2000} />
-    </Canvas>
+              Deliberately NOT `observe`: that re-runs the fit every time Bounds'
+              effect re-runs, and its dep list includes react-three-fiber's `size`
+              object, whose identity changes on re-render even when width/height
+              are unchanged. Selecting a room re-renders this tree, so `observe`
+              snapped the camera back to the initial framing on every click.
+              Fitting once on load is what we actually want; the Recenter button
+              re-runs it on demand. */}
+          <Bounds fit clip margin={0.85}>
+            <CampusModel rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />
+            <RecenterHandle recenterRef={recenterRef} />
+          </Bounds>
+        </Suspense>
+        <OrbitControls ref={controlsRef} makeDefault minDistance={0.5} maxDistance={2000} />
+      </Canvas>
+      {renderError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gray-0 px-6 text-center">
+          <AlertTriangle size={24} className="text-error" />
+          <p className="max-w-xs text-small text-muted">The 3D map didn&apos;t render correctly. Reloading the page will fix it.</p>
+          <Button size="sm" onClick={() => window.location.reload()}>
+            Reload page
+          </Button>
+        </div>
+      )}
+    </div>
   );
 });
 
