@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { RefreshCw, Search } from "lucide-react";
 import { ClubCard } from "@/components/club-card";
 import { PageHeader } from "@/components/shell/page-header";
@@ -127,13 +128,13 @@ export default function ClubsPage() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {myClubs.map((membership) => (
-              <a
+              <Link
                 key={membership.clubId}
                 href={`/student/clubs/${membership.clubId}`}
                 className="rounded-full border border-(--border-default) px-3 py-1 text-small text-secondary hover:bg-gray-50"
               >
                 {membership.clubName} - {membershipLabel(membership.membershipStatus)}
-              </a>
+              </Link>
             ))}
           </div>
         )}

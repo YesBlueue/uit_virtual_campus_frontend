@@ -10,15 +10,19 @@ import { roomDisplayName } from "@/lib/types/campus";
 export function SearchAutocomplete({
   onSelect,
   placeholder = "Search rooms by name or number",
+  roomTypeFilter,
 }: {
   onSelect?: (room: Room) => void;
   placeholder?: string;
+  /** No backend support for this — applied client-side over whatever the query already returned. */
+  roomTypeFilter?: string;
 }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const shown = roomTypeFilter ? results.filter((r) => r.roomType === roomTypeFilter) : results;
 
   useEffect(() => {
     let cancelled = false;
@@ -67,12 +71,12 @@ export function SearchAutocomplete({
         <ul className="absolute top-11 right-0 left-0 z-50 overflow-hidden rounded-card border border-(--border-default) bg-gray-0 py-1 shadow-sm">
           {loading && <li className="px-3 py-2 text-small text-muted">Loading rooms...</li>}
           {!loading && error && <li className="px-3 py-2 text-small text-error">{error}</li>}
-          {!loading && !error && results.length === 0 && (
+          {!loading && !error && shown.length === 0 && (
             <li className="px-3 py-2 text-small text-muted">No rooms found</li>
           )}
           {!loading &&
             !error &&
-            results.map((r) => (
+            shown.map((r) => (
               <li key={r.roomId}>
                 <button
                   type="button"

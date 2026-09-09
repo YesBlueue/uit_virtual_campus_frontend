@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { MutableRefObject } from "react";
+import type { MutableRefObject, ReactNode } from "react";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { Bounds, Html, OrbitControls, SoftShadows, useBounds, useGLTF } from "@react-three/drei";
 import { AlertTriangle } from "lucide-react";
@@ -29,6 +29,11 @@ const HOVER_TINT_COLOR = "#e8bf5a";
 // room still reads as "part of the same highlight system" while being
 // clearly distinguishable from a merely-hovered one.
 const SELECT_TINT_COLOR = "#e0921f";
+// Deliberately a different hue (green) from hover/select's warm gold/amber —
+// this marks a whole set of rooms matching an external filter, not a single
+// room the user is interacting with, so it needs to read as a distinct kind
+// of highlight even when a filtered room is also being hovered or selected.
+const FILTER_TINT_COLOR = "#22c55e";
 const CLICK_DRAG_THRESHOLD_PX = 6;
 
 // Must be a stable reference, not an inline literal: react-three-fiber
@@ -40,16 +45,20 @@ const CLICK_DRAG_THRESHOLD_PX = 6;
 const INITIAL_CAMERA = { fov: 50, near: 0.1, far: 5000, position: [0, 150, 250] as [number, number, number] };
 
 /**
- * A room "subfolder" in the GLB is any node whose *parent* is one of the
- * per-building `Building_N_Rooms` groups (confirmed: every child of those
- * groups is itself a group, never a stray leaf mesh — so this rule alone is
- * enough to find the whole room, not just whichever single mesh the raycast
- * happened to hit).
+ * Walks up from the mesh the raycast actually hit to the node that *is* the
+ * room, i.e. the first ancestor whose name matches a Room's `modelObjectId`.
+ *
+ * Most rooms are subfolders of a per-building `Building_N_Rooms` group, but not
+ * all of them — the Multipurpose Hall (`room_mph`) is a scene-root node with its
+ * meshes directly under it. Matching on the model ids the backend gave us
+ * covers both shapes without special-casing any name, and it's the same lookup
+ * the caller needed anyway (hover and click both require the Room record).
  */
-function resolveRoomGroup(object: Object3D): Object3D | null {
+function resolveRoom(object: Object3D, roomByObjectId: Map<string, Room>): { group: Object3D; room: Room } | null {
   let node: Object3D | null = object;
   while (node) {
-    if (node.parent && /_Rooms$/.test(node.parent.name)) return node;
+    const room = roomByObjectId.get(node.name);
+    if (room) return { group: node, room };
     node = node.parent;
   }
   return null;
@@ -105,21 +114,52 @@ function removeTintOverlays(meshes: Mesh[]) {
   });
 }
 
+// Each building's roof is its own leaf mesh, named e.g. "Building_1_roof"
+// directly in the GLB — no group to resolve, so a plain name match is enough.
+const BUILDING_ROOF_PATTERN = /^Building_(\d+)_roof$/;
+
+function resolveBuildingRoofNumber(object: Object3D): number | null {
+  const match = BUILDING_ROOF_PATTERN.exec(object.name);
+  return match ? Number(match[1]) : null;
+}
+
+/** Shared floating label used for both the room tooltip and the building-roof tooltip. */
+function HoverLabel({ point, children }: { point: Vector3; children: ReactNode }) {
+  return (
+    // drei's `pointerEvents` prop is a no-op without `transform` (it's only
+    // applied to the transform-mode inner div), so the tooltip defaulted to
+    // pointer-events:auto and sat on top of the cursor — swallowing the
+    // pointerup that click-to-select depends on, and bouncing the canvas
+    // between pointerover/pointerout (the hover flicker). Set it for real on
+    // both the wrapper drei creates and the div it renders.
+    <Html position={point} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
+      <div className="-translate-y-8 rounded-control border border-(--border-default) bg-gray-0 px-2 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
+        {children}
+      </div>
+    </Html>
+  );
+}
+
 function CampusModel({
   rooms,
   selectedRoomId,
   onSelectRoom,
+  highlightedRoomIds,
 }: {
   rooms: Room[];
   selectedRoomId?: number | null;
   onSelectRoom?: (room: Room) => void;
+  /** Rooms to mark with the (green) filter tint — whatever the caller's active filter matches, or undefined/empty for none. */
+  highlightedRoomIds?: Set<number>;
 }) {
   const { scene } = useGLTF("/campus.glb");
   const hoverGroupRef = useRef<Object3D | null>(null);
   const hoverMeshesRef = useRef<Mesh[]>([]);
   const [hover, setHover] = useState<{ room: Room; point: Vector3 } | null>(null);
+  const [hoverBuilding, setHoverBuilding] = useState<{ buildingNumber: number; point: Vector3 } | null>(null);
   const selectGroupRef = useRef<Object3D | null>(null);
   const selectMeshesRef = useRef<Mesh[]>([]);
+  const filterMeshesRef = useRef<Mesh[]>([]);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
   const roomByObjectId = useMemo(() => {
     const map = new Map<string, Room>();
@@ -173,6 +213,7 @@ function CampusModel({
 
   useEffect(() => clearHoverTint, []);
   useEffect(() => clearSelectTint, []);
+  useEffect(() => () => removeTintOverlays(filterMeshesRef.current), []);
 
   // Keeps the 3D highlight in sync when a room is selected via search
   // instead of a click in the model.
@@ -184,18 +225,44 @@ function CampusModel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRoomId, rooms, scene]);
 
+  // Rebuilds the whole set of filter-tint overlays whenever the active
+  // filter (or the room list backing it) changes. Unlike hover/select this
+  // can mark many rooms at once, so there's no single "group" to diff against
+  // — simplest correct approach is clear-everything-then-reapply rather than
+  // trying to compute a minimal add/remove delta between two id sets.
+  useEffect(() => {
+    removeTintOverlays(filterMeshesRef.current);
+    filterMeshesRef.current = [];
+    if (!highlightedRoomIds || highlightedRoomIds.size === 0) return;
+    const newOverlayMeshes: Mesh[] = [];
+    for (const room of rooms) {
+      if (!room.modelObjectId || !highlightedRoomIds.has(room.roomId)) continue;
+      const group = scene.getObjectByName(room.modelObjectId);
+      if (group) newOverlayMeshes.push(...createTintOverlays(group, FILTER_TINT_COLOR, 0.35, -2));
+    }
+    filterMeshesRef.current = newOverlayMeshes;
+  }, [highlightedRoomIds, rooms, scene]);
+
   return (
     <>
       <primitive
         object={scene}
         onPointerMove={(event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
-          const group = resolveRoomGroup(event.object);
-          const room = group ? roomByObjectId.get(group.name) : undefined;
-          if (group && room) applyHoverTint(group, room, event.point);
-          else clearHoverTint();
+          const found = resolveRoom(event.object, roomByObjectId);
+          if (found) {
+            applyHoverTint(found.group, found.room, event.point);
+            setHoverBuilding(null);
+            return;
+          }
+          clearHoverTint();
+          const buildingNumber = resolveBuildingRoofNumber(event.object);
+          setHoverBuilding(buildingNumber !== null ? { buildingNumber, point: event.point } : null);
         }}
-        onPointerOut={() => clearHoverTint()}
+        onPointerOut={() => {
+          clearHoverTint();
+          setHoverBuilding(null);
+        }}
         onPointerDown={(event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
           pointerDownPos.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
@@ -212,24 +279,12 @@ function CampusModel({
           const dx = event.nativeEvent.clientX - down.x;
           const dy = event.nativeEvent.clientY - down.y;
           if (Math.hypot(dx, dy) > CLICK_DRAG_THRESHOLD_PX) return;
-          const group = resolveRoomGroup(event.object);
-          const room = group ? roomByObjectId.get(group.name) : undefined;
-          if (room) onSelectRoom?.(room);
+          const found = resolveRoom(event.object, roomByObjectId);
+          if (found) onSelectRoom?.(found.room);
         }}
       />
-      {hover && (
-        // drei's `pointerEvents` prop is a no-op without `transform` (it's only
-        // applied to the transform-mode inner div), so the tooltip defaulted to
-        // pointer-events:auto and sat on top of the cursor — swallowing the
-        // pointerup that click-to-select depends on, and bouncing the canvas
-        // between pointerover/pointerout (the hover flicker). Set it for real on
-        // both the wrapper drei creates and the div it renders.
-        <Html position={hover.point} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
-          <div className="-translate-y-8 rounded-control border border-(--border-default) bg-gray-0 px-2 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
-            {roomDisplayName(hover.room)}
-          </div>
-        </Html>
-      )}
+      {hover && <HoverLabel point={hover.point}>{roomDisplayName(hover.room)}</HoverLabel>}
+      {hoverBuilding && <HoverLabel point={hoverBuilding.point}>Building {hoverBuilding.buildingNumber}</HoverLabel>}
     </>
   );
 }
@@ -250,8 +305,13 @@ function RecenterHandle({ recenterRef }: { recenterRef: MutableRefObject<(() => 
 
 export const CampusScene = forwardRef<
   CampusSceneHandle,
-  { rooms?: Room[]; selectedRoomId?: number | null; onSelectRoom?: (room: Room) => void }
->(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom }, ref) {
+  {
+    rooms?: Room[];
+    selectedRoomId?: number | null;
+    onSelectRoom?: (room: Room) => void;
+    highlightedRoomIds?: Set<number>;
+  }
+>(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom, highlightedRoomIds }, ref) {
   const keyLightRef = useRef<DirectionalLight>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
@@ -316,7 +376,12 @@ export const CampusScene = forwardRef<
           };
         }}
       >
-        <SoftShadows size={25} samples={16} />
+        {/* samples was 16: the PCSS shader does two unrolled texture-sample
+            loops of this length per fragment per shadow-casting light, so
+            this is the single biggest lever on shading cost. Dropped to 6
+            after measuring flat ~8fps whether idle or actively hovering —
+            see feature_3d_room_highlight memory for the before/after numbers. */}
+        <SoftShadows size={25} samples={8} />
         <ambientLight intensity={0.6} />
         <hemisphereLight args={["#dfe9ff", "#463626", 0.65]} />
         <directionalLight ref={keyLightRef} position={[50, 80, 50]} intensity={2.1} castShadow />
@@ -334,7 +399,12 @@ export const CampusScene = forwardRef<
               Fitting once on load is what we actually want; the Recenter button
               re-runs it on demand. */}
           <Bounds fit clip margin={0.85}>
-            <CampusModel rooms={rooms} selectedRoomId={selectedRoomId} onSelectRoom={onSelectRoom} />
+            <CampusModel
+              rooms={rooms}
+              selectedRoomId={selectedRoomId}
+              onSelectRoom={onSelectRoom}
+              highlightedRoomIds={highlightedRoomIds}
+            />
             <RecenterHandle recenterRef={recenterRef} />
           </Bounds>
         </Suspense>

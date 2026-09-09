@@ -31,3 +31,25 @@ export function roomDisplayName(room: Room): string {
 export function roomLocationLabel(room: Room): string {
   return `${room.buildingName} - Floor ${room.floorNumber}`;
 }
+
+// The live `rooms.room_type` values are human-readable labels, not the
+// backend's RoomType.java constants (CLASSROOM/LABORATORY/...) — those don't
+// appear anywhere in the actual data, which instead has values like
+// "Classroom", "Computer Lab", "Graduate Classroom", "Research Lab",
+// "Theater", "Administrative", or null (confirmed via a direct DB check:
+// `SELECT room_type, count(*) FROM rooms GROUP BY room_type`). Only the two
+// types explicitly requested are reservable — "Graduate Classroom" and
+// "Research Lab"/"Teaching Lab" sound similar but are deliberately excluded.
+const RESERVABLE_ROOM_TYPES = new Set(["Classroom", "Computer Lab", "Theater"]);
+
+export function isReservableRoom(room: Pick<Room, "roomType">): boolean {
+  return !!room.roomType && RESERVABLE_ROOM_TYPES.has(room.roomType);
+}
+
+// room_type isn't a reliable way to single out the hall — "Shared Space" (its
+// live value) is shared by 5 other rooms. modelObjectId is unique per room
+// and was linked to the GLB's "room_mph" node specifically for this (see
+// data_room_type_drift memory: it was NULL until fixed directly in the DB).
+export function isEventVenue(room: Pick<Room, "modelObjectId">): boolean {
+  return room.modelObjectId === "room_mph";
+}

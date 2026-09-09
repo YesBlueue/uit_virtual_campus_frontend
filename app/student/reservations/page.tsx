@@ -32,6 +32,7 @@ import {
   roomReservationLabel,
   validateReservationDraft,
 } from "@/lib/reservations";
+import { isReservableRoom } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import { todayMyanmarDateInput } from "@/lib/time";
 import type { Reservation, ReservationStatus, RoomAvailability } from "@/lib/types/reservations";
@@ -84,9 +85,12 @@ export default function ReservationsPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
 
+  // Only classrooms and labs can be booked — the multipurpose hall is an
+  // events venue and other room types (offices, etc.) aren't reservable.
+  const reservableRooms = useMemo(() => rooms.filter(isReservableRoom), [rooms]);
   const roomOptions = useMemo(
-    () => ["Choose a room", ...rooms.map((room) => roomOptionLabel(room))],
-    [rooms],
+    () => ["Choose a room", ...reservableRooms.map((room) => roomOptionLabel(room))],
+    [reservableRooms],
   );
 
   const loadPageData = () => {
@@ -114,7 +118,10 @@ export default function ReservationsPage() {
         const requestedRoomId = Number(new URLSearchParams(window.location.search).get("roomId"));
         setRooms(roomData);
         setReservations(reservationData);
-        if (requestedRoomId && roomData.some((room) => room.roomId === requestedRoomId)) {
+        // Ignore a ?roomId= for a non-reservable room the same way an unknown
+        // id is already ignored — it can't be selected from the dropdown either.
+        const requestedRoom = roomData.find((room) => room.roomId === requestedRoomId);
+        if (requestedRoom && isReservableRoom(requestedRoom)) {
           setDraft((current) => ({ ...current, roomId: requestedRoomId }));
           setOpen(true);
         }
@@ -347,13 +354,12 @@ export default function ReservationsPage() {
           <Field label="Room" required>
             <Select
               options={roomOptions}
-              value={
-                draft.roomId
-                  ? roomOptionLabel(rooms.find((room) => room.roomId === draft.roomId)!)
-                  : "Choose a room"
-              }
+              value={(() => {
+                const selected = reservableRooms.find((room) => room.roomId === draft.roomId);
+                return selected ? roomOptionLabel(selected) : "Choose a room";
+              })()}
               onChange={(event) => {
-                const room = rooms.find((r) => roomOptionLabel(r) === event.target.value);
+                const room = reservableRooms.find((r) => roomOptionLabel(r) === event.target.value);
                 updateDraft({ roomId: room?.roomId ?? null });
               }}
             />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   CalendarDays,
   ClipboardCheck,
@@ -126,14 +127,14 @@ export default function AdminDashboardPage() {
         <CardHeader title="Quick links" subtitle="Common admin workspaces." />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {quickLinks.map(({ href, label, icon: Icon }) => (
-            <a
+            <Link
               key={href}
               href={href}
               className="flex items-center gap-2 rounded-card border border-(--border-default) px-3 py-2 text-body text-heading hover:border-brand-300 hover:bg-gray-50"
             >
               <Icon size={16} className="shrink-0 text-icon-muted" />
               <span className="truncate">{label}</span>
-            </a>
+            </Link>
           ))}
         </div>
       </Card>

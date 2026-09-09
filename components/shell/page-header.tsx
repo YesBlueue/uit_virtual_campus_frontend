@@ -9,8 +9,8 @@ export function PageHeader({
   actions,
 }: {
   breadcrumb?: string[];
-  /** ReactNode so a page can pass a live value, e.g. the clock-based greeting. */
-  title: ReactNode;
+  /** ReactNode so a page can pass a live value, e.g. the clock-based greeting. Omit for a breadcrumb-only header. */
+  title?: ReactNode;
   /** Status that belongs to the thing itself, e.g. an "Approved" badge beside its name. */
   meta?: ReactNode;
   description?: ReactNode;
@@ -31,13 +31,15 @@ export function PageHeader({
         </nav>
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-display font-semibold text-heading">{title}</h1>
-            {meta}
+        {title && (
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-display font-semibold text-heading">{title}</h1>
+              {meta}
+            </div>
+            {description && <p className="mt-1 text-body text-muted">{description}</p>}
           </div>
-          {description && <p className="mt-1 text-body text-muted">{description}</p>}
-        </div>
+        )}
         {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
       </div>
     </div>

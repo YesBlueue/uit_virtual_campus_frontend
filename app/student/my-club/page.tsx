@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ImageIcon, Mail, Phone, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -446,13 +447,13 @@ export default function MyClubPage() {
         <Card padding={16} className="mb-6">
           <div className="flex flex-wrap gap-2">
             {ownedClubs.map((item) => (
-              <a
+              <Link
                 key={item.clubId}
                 href={`/student/my-club?clubId=${item.clubId}`}
                 className="inline-flex"
               >
                 <Badge tone={item.clubId === club.clubId ? "brand" : "neutral"}>{item.clubName}</Badge>
-              </a>
+              </Link>
             ))}
           </div>
         </Card>
