@@ -42,12 +42,16 @@ export function roomLocationLabel(room: Room): string {
 // "Research Lab"/"Teaching Lab" sound similar but are deliberately excluded.
 const RESERVABLE_ROOM_TYPES = new Set(["Classroom", "Computer Lab", "Theater"]);
 
-export function isReservableRoom(room: Pick<Room, "roomType">): boolean {
-  return !!room.roomType && RESERVABLE_ROOM_TYPES.has(room.roomType);
+// The Multipurpose Hall is reservable too, despite its room_type being
+// "Shared Space" (a type shared with 4 other, non-reservable rooms — Library,
+// Refreshment Room, Shrine Room, XR Room) — so it's special-cased by identity
+// via isEventVenue rather than folding "Shared Space" into the reservable set.
+export function isReservableRoom(room: Pick<Room, "roomType" | "modelObjectId">): boolean {
+  return isEventVenue(room) || (!!room.roomType && RESERVABLE_ROOM_TYPES.has(room.roomType));
 }
 
 // room_type isn't a reliable way to single out the hall — "Shared Space" (its
-// live value) is shared by 5 other rooms. modelObjectId is unique per room
+// live value) is shared by 4 other rooms. modelObjectId is unique per room
 // and was linked to the GLB's "room_mph" node specifically for this (see
 // data_room_type_drift memory: it was NULL until fixed directly in the DB).
 export function isEventVenue(room: Pick<Room, "modelObjectId">): boolean {

@@ -85,8 +85,8 @@ export default function ReservationsPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
 
-  // Only classrooms and labs can be booked — the multipurpose hall is an
-  // events venue and other room types (offices, etc.) aren't reservable.
+  // Classrooms, labs, and the Multipurpose Hall can be booked — offices and
+  // other non-teaching spaces aren't. See isReservableRoom for the exact rules.
   const reservableRooms = useMemo(() => rooms.filter(isReservableRoom), [rooms]);
   const roomOptions = useMemo(
     () => ["Choose a room", ...reservableRooms.map((room) => roomOptionLabel(room))],

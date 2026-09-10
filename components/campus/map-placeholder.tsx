@@ -8,7 +8,7 @@ import { getSchedules, getSemesters } from "@/lib/api/timetable";
 import { eventContextLabel, formatEventDateTimeRange } from "@/lib/events";
 import { formatLocalTime, myanmarTimeInput, todayMyanmarDateInput, UIT_PERIODS } from "@/lib/time";
 import { findActiveSemester, ISO_WEEKDAYS } from "@/lib/timetable";
-import { isReservableRoom, roomDisplayName, roomLocationLabel } from "@/lib/types/campus";
+import { isEventVenue, isReservableRoom, roomDisplayName, roomLocationLabel } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import type { Event } from "@/lib/types/events";
 import type { AvailabilityConflict } from "@/lib/types/reservations";
@@ -151,6 +151,12 @@ export function RoomDetailPopover({
   onReserve,
   onClose,
   onRetry,
+  events,
+  eventsLoading,
+  eventsError,
+  onSelectEvent,
+  onViewAllEvents,
+  onRetryEvents,
 }: {
   room: Room;
   loading?: boolean;
@@ -160,8 +166,22 @@ export function RoomDetailPopover({
   onReserve: () => void;
   onClose: () => void;
   onRetry?: () => void;
+  /**
+   * Only meaningful when `room` is the event venue (see isEventVenue): Info
+   * shows this campus-wide events list instead of the usual
+   * description/occupancy-reason/weekly-schedule content. The caller fetches
+   * these on selection (see student/map/page.tsx), same as before — this
+   * component just renders whatever it's given.
+   */
+  events?: Event[];
+  eventsLoading?: boolean;
+  eventsError?: string | null;
+  onSelectEvent?: (event: Event) => void;
+  onViewAllEvents?: () => void;
+  onRetryEvents?: () => void;
 }) {
   const status = roomStatus(room, occupiedRoomIds);
+  const isVenue = isEventVenue(room);
   const [infoOpen, setInfoOpen] = useState(false);
   const [conflicts, setConflicts] = useState<AvailabilityConflict[]>([]);
   const [infoLoading, setInfoLoading] = useState(false);
@@ -176,6 +196,9 @@ export function RoomDetailPopover({
       return;
     }
     setInfoOpen(true);
+    // The venue's Info panel shows the events list instead (fetched by the
+    // parent on selection, not here) — none of the room-detail fetches below apply.
+    if (isVenue) return;
     if (status === "occupied") {
       setInfoLoading(true);
       setInfoError(null);
@@ -215,9 +238,11 @@ export function RoomDetailPopover({
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-h3 font-semibold text-heading">{roomDisplayName(room)}</div>
-          <div className="text-small text-muted">
-            Room {room.roomNumber} - {roomLocationLabel(room)}
-          </div>
+          {!isVenue && (
+            <div className="text-small text-muted">
+              Room {room.roomNumber} - {roomLocationLabel(room)}
+            </div>
+          )}
         </div>
         <button
           type="button"
@@ -267,7 +292,54 @@ export function RoomDetailPopover({
         </Button>
       </div>
 
-      {infoOpen && (
+      {infoOpen && isVenue && (
+        <div className="mt-3 rounded-card border border-(--border-default) bg-gray-50 p-3 text-small">
+          <div className="font-medium text-secondary">Upcoming events</div>
+          {eventsLoading ? (
+            <div className="mt-2 flex flex-col gap-2">
+              <div className="h-12 animate-pulse rounded-control bg-gray-100" />
+              <div className="h-12 animate-pulse rounded-control bg-gray-100" />
+            </div>
+          ) : eventsError ? (
+            <div className="mt-2 rounded-card border border-error-border bg-error-bg px-3 py-2 text-error">
+              <div>{eventsError}</div>
+              {onRetryEvents && (
+                <button type="button" onClick={onRetryEvents} className="mt-1 cursor-pointer font-medium">
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : !events || events.length === 0 ? (
+            <p className="mt-2 text-muted">No upcoming events.</p>
+          ) : (
+            <ul className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto">
+              {events.map((event) => (
+                <li key={event.eventId}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectEvent?.(event)}
+                    className="w-full cursor-pointer rounded-control border border-(--border-default) bg-gray-0 p-2 text-left hover:bg-gray-50"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="truncate font-medium text-heading">{event.title}</div>
+                      <Badge tone={event.clubId ? "brand" : "info"}>{eventContextLabel(event)}</Badge>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 text-muted">
+                      <CalendarClock size={12} className="shrink-0 text-icon-muted" />
+                      <span className="truncate">{formatEventDateTimeRange(event)}</span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button size="sm" fullWidth className="mt-3" onClick={onViewAllEvents}>
+            View all events
+          </Button>
+        </div>
+      )}
+
+      {infoOpen && !isVenue && (
         <div className="mt-3 rounded-card border border-(--border-default) bg-gray-50 p-3 text-small">
           <div className="text-ink">{room.description ?? "No description available."}</div>
           {status === "occupied" &&
@@ -334,95 +406,6 @@ export function RoomDetailPopover({
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * Selected-room card for the Multipurpose Hall specifically. The hall isn't
- * used as a reservable room here — it's a click-through portal to campus-wide
- * event info, so `events` is deliberately *not* filtered to things hosted at
- * the hall (see the unfiltered `getUpcomingEvents()` call in
- * student/map/page.tsx). No room/floor subtitle either: "Room 000 -
- * Multipurpose Hall - Floor 0" doesn't mean anything for a portal.
- */
-export function VenueEventPopover({
-  room,
-  events,
-  loading,
-  error,
-  onSelectEvent,
-  onViewAllEvents,
-  onClose,
-  onRetry,
-}: {
-  room: Room;
-  events: Event[];
-  loading?: boolean;
-  error?: string | null;
-  onSelectEvent: (event: Event) => void;
-  onViewAllEvents: () => void;
-  onClose: () => void;
-  onRetry?: () => void;
-}) {
-  return (
-    <div className="absolute right-4 bottom-4 w-96 max-w-[calc(100%-32px)] rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-2">
-        <div className="text-h3 font-semibold text-heading">{roomDisplayName(room)}</div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="cursor-pointer text-icon-muted hover:text-ink"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
-      <div className="mt-3 text-small font-medium text-secondary">Upcoming events</div>
-
-      {loading ? (
-        <div className="mt-2 flex flex-col gap-2">
-          <div className="h-12 animate-pulse rounded-control bg-gray-100" />
-          <div className="h-12 animate-pulse rounded-control bg-gray-100" />
-        </div>
-      ) : error ? (
-        <div className="mt-2 rounded-card border border-error-border bg-error-bg px-3 py-2 text-small text-error">
-          <div>{error}</div>
-          {onRetry && (
-            <button type="button" onClick={onRetry} className="mt-1 cursor-pointer font-medium">
-              Retry
-            </button>
-          )}
-        </div>
-      ) : events.length === 0 ? (
-        <p className="mt-2 text-small text-muted">No upcoming events.</p>
-      ) : (
-        <ul className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto">
-          {events.map((event) => (
-            <li key={event.eventId}>
-              <button
-                type="button"
-                onClick={() => onSelectEvent(event)}
-                className="w-full cursor-pointer rounded-control border border-(--border-default) p-2 text-left hover:bg-gray-50"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="truncate text-small font-medium text-heading">{event.title}</div>
-                  <Badge tone={event.clubId ? "brand" : "info"}>{eventContextLabel(event)}</Badge>
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 text-small text-muted">
-                  <CalendarClock size={12} className="shrink-0 text-icon-muted" />
-                  <span className="truncate">{formatEventDateTimeRange(event)}</span>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Button size="sm" fullWidth className="mt-3" onClick={onViewAllEvents}>
-        View all events
-      </Button>
     </div>
   );
 }

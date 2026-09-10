@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
-import { MapPlaceholder, RoomDetailPopover, VenueEventPopover } from "@/components/campus/map-placeholder";
+import { MapPlaceholder, RoomDetailPopover } from "@/components/campus/map-placeholder";
 import { Select } from "@/components/ui/select";
 import { getRoom, getRooms } from "@/lib/api/campus";
 import { getUpcomingEvents } from "@/lib/api/events";
@@ -161,30 +161,24 @@ export default function CampusMapPage() {
             />
           </div>
         </div>
-        {selected &&
-          (isEventVenue(selected) ? (
-            <VenueEventPopover
-              room={selected}
-              events={venueEvents}
-              loading={venueEventsLoading}
-              error={venueEventsError}
-              onSelectEvent={(event) => router.push(`/student/events/${event.eventId}`)}
-              onViewAllEvents={() => router.push("/student/events")}
-              onRetry={loadVenueEvents}
-              onClose={() => setSelected(null)}
-            />
-          ) : (
-            <RoomDetailPopover
-              key={selected.roomId}
-              room={selected}
-              loading={detailLoading}
-              error={detailError}
-              occupiedRoomIds={occupiedRoomIds ?? undefined}
-              onReserve={() => router.push(`/student/reservations?roomId=${selected.roomId}`)}
-              onRetry={() => selectRoom(selected)}
-              onClose={() => setSelected(null)}
-            />
-          ))}
+        {selected && (
+          <RoomDetailPopover
+            key={selected.roomId}
+            room={selected}
+            loading={detailLoading}
+            error={detailError}
+            occupiedRoomIds={occupiedRoomIds ?? undefined}
+            onReserve={() => router.push(`/student/reservations?roomId=${selected.roomId}`)}
+            onRetry={() => selectRoom(selected)}
+            onClose={() => setSelected(null)}
+            events={venueEvents}
+            eventsLoading={venueEventsLoading}
+            eventsError={venueEventsError}
+            onSelectEvent={(event) => router.push(`/student/events/${event.eventId}`)}
+            onViewAllEvents={() => router.push("/student/events")}
+            onRetryEvents={loadVenueEvents}
+          />
+        )}
       </MapPlaceholder>
     </div>
   );
