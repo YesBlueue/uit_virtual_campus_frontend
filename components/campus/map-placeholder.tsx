@@ -51,6 +51,7 @@ export function MapPlaceholder({
   selectedRoomId,
   onSelectRoom,
   highlightedRoomIds,
+  buildingOccupancy,
   children,
 }: {
   height?: number | string;
@@ -58,6 +59,7 @@ export function MapPlaceholder({
   selectedRoomId?: number | null;
   onSelectRoom?: (room: Room) => void;
   highlightedRoomIds?: Set<number>;
+  buildingOccupancy?: Map<number, { free: number; total: number }>;
   children?: ReactNode;
 }) {
   const sceneRef = useRef<CampusSceneHandle>(null);
@@ -74,6 +76,7 @@ export function MapPlaceholder({
           selectedRoomId={selectedRoomId}
           onSelectRoom={onSelectRoom}
           highlightedRoomIds={highlightedRoomIds}
+          buildingOccupancy={buildingOccupancy}
         />
       </div>
       <MapControls

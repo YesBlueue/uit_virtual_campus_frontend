@@ -7,6 +7,7 @@ import { Bounds, Html, OrbitControls, SoftShadows, useBounds, useGLTF } from "@r
 import { AlertTriangle } from "lucide-react";
 import {
   ACESFilmicToneMapping,
+  Box3,
   Mesh,
   MeshBasicMaterial,
   Vector3,
@@ -140,23 +141,59 @@ function HoverLabel({ point, children }: { point: Vector3; children: ReactNode }
   );
 }
 
+// Every building's roof is its own leaf mesh named e.g. "Building_1_roof" —
+// scanned rather than assuming a fixed count of 4, so a future re-export that
+// adds/removes a building doesn't need this file touched.
+const BUILDING_ROOF_NAME_PATTERN = /^Building_(\d+)_roof$/;
+
+function findBuildingRoofPositions(scene: Object3D): { buildingNumber: number; position: Vector3 }[] {
+  const positions: { buildingNumber: number; position: Vector3 }[] = [];
+  scene.traverse((child) => {
+    const match = BUILDING_ROOF_NAME_PATTERN.exec(child.name);
+    if (!match) return;
+    const box = new Box3().setFromObject(child);
+    const center = box.getCenter(new Vector3());
+    center.y = box.max.y; // sit right on top of the roof, not its volumetric center
+    positions.push({ buildingNumber: Number(match[1]), position: center });
+  });
+  return positions;
+}
+
+/** Persistent (not hover-only) badge floating above a building, e.g. its live occupancy count. */
+function BuildingBadge({ position, children }: { position: Vector3; children: ReactNode }) {
+  return (
+    <Html position={position} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
+      <div className="-translate-y-4 rounded-full border border-(--border-default) bg-gray-0 px-2.5 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
+        {children}
+      </div>
+    </Html>
+  );
+}
+
 function CampusModel({
   rooms,
   selectedRoomId,
   onSelectRoom,
   highlightedRoomIds,
+  buildingOccupancy,
 }: {
   rooms: Room[];
   selectedRoomId?: number | null;
   onSelectRoom?: (room: Room) => void;
   /** Rooms to mark with the (green) filter tint — whatever the caller's active filter matches, or undefined/empty for none. */
   highlightedRoomIds?: Set<number>;
+  /** Live "N/M reservable rooms free" counts to badge above each building, keyed by buildingId. */
+  buildingOccupancy?: Map<number, { free: number; total: number }>;
 }) {
   const { scene } = useGLTF("/campus.glb");
   const hoverGroupRef = useRef<Object3D | null>(null);
   const hoverMeshesRef = useRef<Mesh[]>([]);
   const [hover, setHover] = useState<{ room: Room; point: Vector3 } | null>(null);
   const [hoverBuilding, setHoverBuilding] = useState<{ buildingNumber: number; point: Vector3 } | null>(null);
+  // Roof positions never change once the (static) model is loaded, so this
+  // only needs to recompute when `scene` itself changes, not on every
+  // occupancy update — a plain derivation, same as roomByObjectId below.
+  const buildingBadgePositions = useMemo(() => findBuildingRoofPositions(scene), [scene]);
   const selectGroupRef = useRef<Object3D | null>(null);
   const selectMeshesRef = useRef<Mesh[]>([]);
   const filterMeshesRef = useRef<Mesh[]>([]);
@@ -285,6 +322,16 @@ function CampusModel({
       />
       {hover && <HoverLabel point={hover.point}>{roomDisplayName(hover.room)}</HoverLabel>}
       {hoverBuilding && <HoverLabel point={hoverBuilding.point}>Building {hoverBuilding.buildingNumber}</HoverLabel>}
+      {buildingOccupancy &&
+        buildingBadgePositions.map(({ buildingNumber, position }) => {
+          const occupancy = buildingOccupancy.get(buildingNumber);
+          if (!occupancy) return null;
+          return (
+            <BuildingBadge key={buildingNumber} position={position}>
+              {occupancy.free}/{occupancy.total} free
+            </BuildingBadge>
+          );
+        })}
     </>
   );
 }
@@ -310,8 +357,9 @@ export const CampusScene = forwardRef<
     selectedRoomId?: number | null;
     onSelectRoom?: (room: Room) => void;
     highlightedRoomIds?: Set<number>;
+    buildingOccupancy?: Map<number, { free: number; total: number }>;
   }
->(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom, highlightedRoomIds }, ref) {
+>(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom, highlightedRoomIds, buildingOccupancy }, ref) {
   const keyLightRef = useRef<DirectionalLight>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
@@ -404,6 +452,7 @@ export const CampusScene = forwardRef<
               selectedRoomId={selectedRoomId}
               onSelectRoom={onSelectRoom}
               highlightedRoomIds={highlightedRoomIds}
+              buildingOccupancy={buildingOccupancy}
             />
             <RecenterHandle recenterRef={recenterRef} />
           </Bounds>
