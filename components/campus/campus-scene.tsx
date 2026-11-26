@@ -35,6 +35,10 @@ const SELECT_TINT_COLOR = "#e0921f";
 // room the user is interacting with, so it needs to read as a distinct kind
 // of highlight even when a filtered room is also being hovered or selected.
 const FILTER_TINT_COLOR = "#22c55e";
+// drei's <Html> labels default to a z-index in the millions, which put the
+// building/room badges on top of the map's own overlay panels (filters, room
+// details). Keep them just above the canvas instead.
+const LABEL_Z_RANGE: [number, number] = [10, 0];
 const CLICK_DRAG_THRESHOLD_PX = 6;
 
 // Must be a stable reference, not an inline literal: react-three-fiber
@@ -133,7 +137,7 @@ function HoverLabel({ point, children }: { point: Vector3; children: ReactNode }
     // pointerup that click-to-select depends on, and bouncing the canvas
     // between pointerover/pointerout (the hover flicker). Set it for real on
     // both the wrapper drei creates and the div it renders.
-    <Html position={point} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
+    <Html position={point} center zIndexRange={LABEL_Z_RANGE} wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
       <div className="-translate-y-8 rounded-control border border-(--border-default) bg-gray-0 px-2 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
         {children}
       </div>
@@ -162,7 +166,7 @@ function findBuildingRoofPositions(scene: Object3D): { buildingNumber: number; p
 /** Persistent (not hover-only) badge floating above a building, e.g. its live occupancy count. */
 function BuildingBadge({ position, children }: { position: Vector3; children: ReactNode }) {
   return (
-    <Html position={position} center wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
+    <Html position={position} center zIndexRange={LABEL_Z_RANGE} wrapperClass="pointer-events-none" style={{ pointerEvents: "none" }}>
       <div className="-translate-y-4 rounded-full border border-(--border-default) bg-gray-0 px-2.5 py-1 text-small font-medium whitespace-nowrap text-heading shadow-sm">
         {children}
       </div>

@@ -115,14 +115,23 @@ export default function ReservationsPage() {
     Promise.all([getRooms(), getMyReservations()])
       .then(([roomData, reservationData]) => {
         if (!mounted) return;
-        const requestedRoomId = Number(new URLSearchParams(window.location.search).get("roomId"));
+        const params = new URLSearchParams(window.location.search);
+        const requestedRoomId = Number(params.get("roomId"));
         setRooms(roomData);
         setReservations(reservationData);
         // Ignore a ?roomId= for a non-reservable room the same way an unknown
         // id is already ignored — it can't be selected from the dropdown either.
         const requestedRoom = roomData.find((room) => room.roomId === requestedRoomId);
         if (requestedRoom && isReservableRoom(requestedRoom)) {
-          setDraft((current) => ({ ...current, roomId: requestedRoomId }));
+          // The map's "Free during" filter also passes the slot it checked.
+          const date = params.get("date") ?? "";
+          const start = params.get("start") ?? "";
+          const end = params.get("end") ?? "";
+          const slot =
+            /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)
+              ? { reservationDate: date, startTime: start, endTime: end }
+              : null;
+          setDraft((current) => ({ ...current, roomId: requestedRoomId, ...slot }));
           setOpen(true);
         }
       })

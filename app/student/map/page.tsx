@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SlidersHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { MapPlaceholder, RoomDetailPopover } from "@/components/campus/map-placeholder";
+import { RoomFilterPanel, RoomMatchList, useFreeRoomCheck } from "@/components/campus/room-filter-panel";
 import { Select } from "@/components/ui/select";
 import { getRoom, getRooms } from "@/lib/api/campus";
 import { getUpcomingEvents } from "@/lib/api/events";
@@ -12,6 +14,15 @@ import { getCurrentRoomOccupancy } from "@/lib/api/reservations";
 import { getMyTimetable } from "@/lib/api/timetable";
 import { eventErrorMessage } from "@/lib/events";
 import { getTodaysClasses } from "@/lib/timetable";
+import {
+  activeFilterCount,
+  EMPTY_FILTERS,
+  hasRoomFilters,
+  intersectIds,
+  matchesRoomFilters,
+  type FreeSlot,
+  type RoomFilters,
+} from "@/lib/room-filters";
 import { isEventVenue, isReservableRoom } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import type { Event } from "@/lib/types/events";
@@ -38,6 +49,10 @@ export default function CampusMapPage() {
   // (option just highlights nothing) if it fails to load, e.g. no academic
   // group assigned yet, same tolerance as the other map data fetches below.
   const [mySchedules, setMySchedules] = useState<Schedule[]>([]);
+  // Custom filter (chips + "Free during"), combined with the preset dropdown using AND.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [customFilters, setCustomFilters] = useState<RoomFilters>(EMPTY_FILTERS);
+  const [freeSlot, setFreeSlot] = useState<FreeSlot | null>(null);
 
   // Built from whatever's actually in the data rather than hardcoded — the
   // live room_type vocabulary doesn't match any fixed enum (see
@@ -49,7 +64,7 @@ export default function CampusMapPage() {
   // The scene (and search box) don't need to know *why* a room is highlighted
   // — just which ones are, as plain ids — so CampusScene stays reusable for
   // whatever filter comes next.
-  const highlightedRoomIds = useMemo(() => {
+  const presetRoomIds = useMemo(() => {
     if (roomFilter === RESERVABLE_FILTER) {
       if (!occupiedRoomIds) return undefined;
       return new Set(
@@ -66,6 +81,25 @@ export default function CampusMapPage() {
     if (!roomFilter) return undefined;
     return new Set(rooms.filter((r) => r.roomType === roomFilter).map((r) => r.roomId));
   }, [rooms, roomFilter, occupiedRoomIds, mySchedules]);
+
+  const customRooms = useMemo(
+    () => (hasRoomFilters(customFilters) ? rooms.filter((r) => matchesRoomFilters(r, customFilters)) : rooms),
+    [rooms, customFilters],
+  );
+  // "Free during" only checks rooms that already pass the preset + chip filters.
+  const freeCandidates = useMemo(
+    () => (presetRoomIds ? customRooms.filter((r) => presetRoomIds.has(r.roomId)) : customRooms),
+    [customRooms, presetRoomIds],
+  );
+  const freeCheck = useFreeRoomCheck(freeCandidates, freeSlot);
+  const customActive = activeFilterCount(customFilters, freeSlot) > 0;
+  const highlightedRoomIds = useMemo(() => {
+    if (!customActive) return presetRoomIds;
+    const chipIds = hasRoomFilters(customFilters) ? new Set(customRooms.map((r) => r.roomId)) : undefined;
+    // While the slot is still being checked (or can't be), show nothing rather than a misleading set.
+    const freeIds = !freeSlot ? undefined : freeCheck.status === "done" ? freeCheck.freeIds : new Set<number>();
+    return intersectIds(presetRoomIds, chipIds, freeIds) ?? new Set<number>();
+  }, [customActive, customFilters, customRooms, freeCheck, freeSlot, presetRoomIds]);
 
   // "Free" means reservable-and-not-currently-occupied, matching the
   // Currently Reservable Rooms filter above — counting non-reservable rooms
@@ -149,17 +183,62 @@ export default function CampusMapPage() {
         highlightedRoomIds={highlightedRoomIds}
         buildingOccupancy={buildingOccupancy}
       >
-        <div className="absolute top-4 left-4 flex w-[560px] max-w-[calc(100%-32px)] gap-2">
-          <div className="min-w-0 flex-1">
-            <SearchAutocomplete onSelect={selectRoom} highlightedRoomIds={highlightedRoomIds} />
+        <div className="absolute top-4 left-4 z-20 flex w-[640px] max-w-[calc(100%-32px)] flex-col gap-2">
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchAutocomplete onSelect={selectRoom} highlightedRoomIds={highlightedRoomIds} />
+            </div>
+            <div className="w-52 shrink-0">
+              <Select
+                options={["All rooms", RESERVABLE_FILTER, OCCUPIED_FILTER, MY_CLASSES_FILTER, ...roomTypeOptions]}
+                value={roomFilter || "All rooms"}
+                onChange={(event) => setRoomFilter(event.target.value === "All rooms" ? "" : event.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-body ${
+                customActive || filtersOpen
+                  ? "border-brand-500 bg-brand-50 font-medium text-brand-700"
+                  : "border-(--border-default) bg-gray-0 text-heading hover:bg-gray-50"
+              }`}
+            >
+              <SlidersHorizontal size={15} />
+              Filters
+              {customActive && (
+                <span className="grid size-5 place-items-center rounded-full bg-brand-500 text-[11px] font-semibold text-white">
+                  {activeFilterCount(customFilters, freeSlot)}
+                </span>
+              )}
+            </button>
           </div>
-          <div className="w-52 shrink-0">
-            <Select
-              options={["All rooms", RESERVABLE_FILTER, OCCUPIED_FILTER, MY_CLASSES_FILTER, ...roomTypeOptions]}
-              value={roomFilter || "All rooms"}
-              onChange={(event) => setRoomFilter(event.target.value === "All rooms" ? "" : event.target.value)}
+          {filtersOpen && (
+            <RoomFilterPanel
+              rooms={rooms}
+              filters={customFilters}
+              onFiltersChange={setCustomFilters}
+              slot={freeSlot}
+              onSlotChange={setFreeSlot}
+              freeCheck={freeCheck}
+              onClose={() => setFiltersOpen(false)}
             />
-          </div>
+          )}
+          {customActive && !filtersOpen && highlightedRoomIds && (
+            <RoomMatchList
+              rooms={rooms}
+              matchIds={highlightedRoomIds}
+              slot={freeSlot}
+              onSelect={selectRoom}
+              onBook={(room) =>
+                router.push(
+                  `/student/reservations?roomId=${room.roomId}` +
+                    (freeSlot ? `&date=${freeSlot.date}&start=${freeSlot.start}&end=${freeSlot.end}` : ""),
+                )
+              }
+            />
+          )}
         </div>
         {selected && (
           <RoomDetailPopover
