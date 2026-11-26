@@ -4,7 +4,7 @@ import { apiFetch } from "@/lib/api/client";
 
 export type AppRole = "STUDENT" | "CLUB_LEADER" | "ADMIN";
 
-export type AcademicGroupType = "SECTION" | "MAJOR";
+export type AcademicGroupType = "SECTION" | "DEPARTMENT" | "MAJOR";
 
 export interface AcademicGroup {
   groupId: number;

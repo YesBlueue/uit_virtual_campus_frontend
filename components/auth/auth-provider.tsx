@@ -126,6 +126,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const refreshId = useRef(0);
+  // Profile lookups still running. On a full page load, getSession() and the SIGNED_IN
+  // event can each start one; the older result is discarded, so loading must stay true
+  // until the last one finishes or the route guard briefly sees "signed out".
+  const refreshesInFlight = useRef(0);
 
   const clearAuthState = useCallback(() => {
     setSession(null);
@@ -135,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshCurrentUser = useCallback(async () => {
     const id = ++refreshId.current;
+    refreshesInFlight.current += 1;
     try {
       const currentUser = await getCurrentUser();
       if (id === refreshId.current) {
@@ -151,6 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await getSupabaseClient().auth.signOut();
       }
       return null;
+    } finally {
+      refreshesInFlight.current -= 1;
     }
   }, []);
 
@@ -180,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
       }
 
-      if (mounted) setLoading(false);
+      if (mounted && refreshesInFlight.current === 0) setLoading(false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
@@ -195,7 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
         await refreshCurrentUser();
-        setLoading(false);
+        if (mounted && refreshesInFlight.current === 0) setLoading(false);
       }
     });
 
