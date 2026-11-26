@@ -15,7 +15,8 @@ import { Input } from "@/components/ui/input";
 import { getAcademicGroups, type AcademicGroup } from "@/lib/api/academic-groups";
 import { getSignupAvailableElectives } from "@/lib/api/electives";
 import { formatAcademicGroup, formatAcademicGroupOption } from "@/lib/academic-groups";
-import { getPostLoginPath } from "@/lib/auth/routing";
+import { getPostLoginPath, needsStudentProfile } from "@/lib/auth/routing";
+import { ApiError } from "@/lib/api/client";
 import { formatScheduleRange, isoWeekdayName, roomLabel } from "@/lib/timetable";
 import type { ElectiveCourseOffering } from "@/lib/types/electives";
 
@@ -88,9 +89,18 @@ function validateElectives(form: Form, electives: ElectiveCourseOffering[]): Err
   return {};
 }
 
-function validateAll(form: Form, groups: AcademicGroup[], electives: ElectiveCourseOffering[]): Errors {
+function validateName(form: Form): Errors {
+  return form.fullName.trim() ? {} : { fullName: "Enter your full name." };
+}
+
+function validateAll(
+  form: Form,
+  groups: AcademicGroup[],
+  electives: ElectiveCourseOffering[],
+  completing = false,
+): Errors {
   return {
-    ...validateAccount(form),
+    ...(completing ? validateName(form) : validateAccount(form)),
     ...validateAcademic(form, groups),
     ...validateElectives(form, electives),
   };
@@ -108,7 +118,11 @@ function scheduleSummary(offering: ElectiveCourseOffering): string[] {
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { signup, loading } = useAuth();
+  const { signup, loading, session, user, profileMissing, completeProfile, logout } = useAuth();
+  // Signed in but sign-up never finished (e.g. email confirmed in another browser):
+  // skip the account step and save the student details for this account.
+  const completing = !!session && (profileMissing || (!!user && needsStudentProfile(user)));
+  const signedInEmail = session?.user.email ?? user?.email ?? "";
   const [form, setForm] = useState<Form>(BLANK);
   const [step, setStep] = useState<Step>("account");
   const [groups, setGroups] = useState<AcademicGroup[]>([]);
@@ -121,6 +135,10 @@ export default function SignUpPage() {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const electiveRequestId = useRef(0);
+  // When finishing a profile, start from the name the account already has until it's edited.
+  const [nameEdited, setNameEdited] = useState(false);
+  const defaultName = user?.fullName ?? (session?.user.user_metadata?.full_name as string | undefined) ?? "";
+  const formC: Form = completing && !nameEdited && !form.fullName ? { ...form, fullName: defaultName } : form;
 
   useEffect(() => {
     let mounted = true;
@@ -152,7 +170,7 @@ export default function SignUpPage() {
     if (!year) return [];
     return groups.filter((group) => {
       if (group.year !== year) return false;
-      return year <= 2 ? group.groupType === "SECTION" : group.groupType === "MAJOR";
+      return year <= 2 ? group.groupType === "SECTION" : group.groupType === "MAJOR" || group.groupType === "DEPARTMENT";
     });
   }, [form.year, groups]);
 
@@ -165,11 +183,12 @@ export default function SignUpPage() {
   }, [visibleGroups]);
 
   const group = useMemo(() => selectedAcademicGroup(form, groups), [form, groups]);
-  const steps = useMemo<Step[]>(
-    () => (electives.length > 0 ? ["account", "academic", "electives", "review"] : ["account", "academic", "review"]),
-    [electives.length],
-  );
-  const currentStep = steps.includes(step) ? step : "review";
+  const steps = useMemo<Step[]>(() => {
+    const all: Step[] =
+      electives.length > 0 ? ["account", "academic", "electives", "review"] : ["account", "academic", "review"];
+    return completing ? all.filter((item) => item !== "account") : all;
+  }, [completing, electives.length]);
+  const currentStep = steps.includes(step) ? step : step === "account" ? steps[0] : "review";
   const stepIndex = steps.indexOf(currentStep);
 
   const loadElectives = (academicGroupId: number) => {
@@ -197,6 +216,7 @@ export default function SignUpPage() {
   };
 
   const set = (key: keyof Form) => (value: string) => {
+    if (key === "fullName") setNameEdited(true);
     if (key === "year" || key === "academicGroupId") {
       electiveRequestId.current += 1;
       setElectives([]);
@@ -228,9 +248,11 @@ export default function SignUpPage() {
 
   const currentStepErrors = (): Errors => {
     if (currentStep === "account") return validateAccount(form);
-    if (currentStep === "academic") return validateAcademic(form, groups);
+    if (currentStep === "academic") {
+      return { ...(completing ? validateName(formC) : {}), ...validateAcademic(form, groups) };
+    }
     if (currentStep === "electives") return validateElectives(form, electives);
-    return validateAll(form, groups, electives);
+    return validateAll(formC, groups, electives, completing);
   };
 
   const next = () => {
@@ -256,11 +278,15 @@ export default function SignUpPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const found = validateAll(form, groups, electives);
+    const found = validateAll(formC, groups, electives, completing);
     setErrors(found);
     setSubmitError(null);
     if (hasErrors(found)) {
-      const firstInvalidStep: Step = hasErrors(validateAccount(form))
+      const firstInvalidStep: Step = completing
+        ? hasErrors({ ...validateName(formC), ...validateAcademic(form, groups) })
+          ? "academic"
+          : "electives"
+        : hasErrors(validateAccount(form))
         ? "account"
         : hasErrors(validateAcademic(form, groups))
           ? "academic"
@@ -270,6 +296,27 @@ export default function SignUpPage() {
     }
 
     setSubmitting(true);
+    if (completing) {
+      try {
+        const currentUser = await completeProfile({
+          fullName: formC.fullName.trim(),
+          studentNumber: form.studentNumber.trim(),
+          academicGroupId: Number(form.academicGroupId),
+          phone: form.phone || null,
+          electiveCourseOfferingId: form.selectedElectiveCourseOfferingId,
+        });
+        router.replace(getPostLoginPath(currentUser));
+      } catch (error) {
+        setSubmitError(
+          error instanceof ApiError && error.status === 409
+            ? "That student number is already registered to another account."
+            : "We could not save your student details. Please try again.",
+        );
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     try {
       const result = await signup({
         email: normalizeEmail(form.email),
@@ -323,8 +370,14 @@ export default function SignUpPage() {
     <Shell>
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div>
-          <h1 className="text-h2 font-semibold text-heading">Create your account</h1>
-          <p className="mt-1 text-body text-muted">Student signup only. Staff roles are assigned separately.</p>
+          <h1 className="text-h2 font-semibold text-heading">
+            {completing ? "Finish your profile" : "Create your account"}
+          </h1>
+          <p className="mt-1 text-body text-muted">
+            {completing
+              ? `Signed in as ${signedInEmail}. Add your student details to continue.`
+              : "Student signup only. Staff roles are assigned separately."}
+          </p>
         </div>
 
         <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -411,6 +464,17 @@ export default function SignUpPage() {
 
         {currentStep === "academic" && (
           <div className="grid gap-4">
+            {completing && (
+              <Field label="Full name" required htmlFor="su-name" error={errors.fullName}>
+                <Input
+                  id="su-name"
+                  autoComplete="name"
+                  aria-invalid={!!errors.fullName}
+                  value={formC.fullName}
+                  onChange={(e) => set("fullName")(e.target.value)}
+                />
+              </Field>
+            )}
             <Field label="Student number" required htmlFor="su-student-number" error={errors.studentNumber}>
               <Input
                 id="su-student-number"
@@ -564,8 +628,8 @@ export default function SignUpPage() {
             <ReviewBlock
               title="Account"
               rows={[
-                ["Name", form.fullName],
-                ["Email", normalizeEmail(form.email)],
+                ["Name", formC.fullName],
+                ["Email", completing ? signedInEmail : normalizeEmail(form.email)],
                 ["Phone", form.phone || "Not provided"],
               ]}
             />
@@ -599,12 +663,15 @@ export default function SignUpPage() {
             <span />
           )}
 
+          {/* Separate keys: if React reused one <button> and flipped it to type="submit" during
+              the Continue click, the browser would submit the form and skip the review step. */}
           {currentStep === "review" ? (
-            <Button type="submit" size="lg" disabled={submitting || loading || loadingGroups}>
-              {submitting ? "Creating..." : "Create account"}
+            <Button key="submit" type="submit" size="lg" disabled={submitting || loading || loadingGroups}>
+              {completing ? (submitting ? "Saving..." : "Finish setup") : submitting ? "Creating..." : "Create account"}
             </Button>
           ) : (
             <Button
+              key="next"
               type="button"
               size="lg"
               disabled={loadingGroups || (currentStep === "academic" && loadingElectives)}
@@ -616,12 +683,21 @@ export default function SignUpPage() {
           )}
         </div>
 
-        <p className="text-center text-small text-muted">
-          Already have an account?{" "}
-          <Link href="/login" className="font-medium text-brand-500 hover:underline">
-            Sign in
-          </Link>
-        </p>
+        {completing ? (
+          <p className="text-center text-small text-muted">
+            Not your account?{" "}
+            <button type="button" onClick={logout} className="font-medium text-brand-500 hover:underline">
+              Sign out
+            </button>
+          </p>
+        ) : (
+          <p className="text-center text-small text-muted">
+            Already have an account?{" "}
+            <Link href="/login" className="font-medium text-brand-500 hover:underline">
+              Sign in
+            </Link>
+          </p>
+        )}
       </form>
     </Shell>
   );

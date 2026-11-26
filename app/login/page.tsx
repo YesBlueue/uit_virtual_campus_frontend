@@ -13,7 +13,7 @@ import { getPostLoginPath } from "@/lib/auth/routing";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading, isAuthenticated, login, bootstrapError } = useAuth();
+  const { user, loading, isAuthenticated, login, bootstrapError, profileMissing } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -22,8 +22,10 @@ export default function LoginPage() {
   useEffect(() => {
     if (!loading && isAuthenticated && user) {
       router.replace(getPostLoginPath(user));
+    } else if (!loading && profileMissing) {
+      router.replace("/signup");
     }
-  }, [isAuthenticated, loading, router, user]);
+  }, [isAuthenticated, loading, profileMissing, router, user]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -35,7 +37,8 @@ export default function LoginPage() {
       router.replace(getPostLoginPath(currentUser));
     } catch (err) {
       if (err instanceof AuthFlowError && err.code === "CAMPUS_PROFILE_MISSING") {
-        setError("Your authentication account exists, but your campus profile is not configured.");
+        router.replace("/signup");
+        return;
       } else if (err instanceof AuthFlowError && err.code === "SESSION_FAILED") {
         setError("Your session could not be verified. Please sign in again.");
       } else if (err instanceof AuthFlowError && err.code === "INVALID_CREDENTIALS") {

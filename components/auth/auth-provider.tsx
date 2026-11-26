@@ -42,6 +42,10 @@ type AuthContextValue = {
   signup: (input: SignupInput) => Promise<SignupResult>;
   logout: () => Promise<void>;
   refreshCurrentUser: () => Promise<CurrentUser | null>;
+  /** Signed in, but the backend has no campus profile for this account yet. */
+  profileMissing: boolean;
+  /** Finish sign-up for a signed-in account that has no campus profile. */
+  completeProfile: (request: StudentOnboardingRequest) => Promise<CurrentUser>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -125,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [profileMissing, setProfileMissing] = useState(false);
   const refreshId = useRef(0);
   // Profile lookups still running. On a full page load, getSession() and the SIGNED_IN
   // event can each start one; the older result is discarded, so loading must stay true
@@ -135,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setUser(null);
     setBootstrapError(null);
+    setProfileMissing(false);
   }, []);
 
   const refreshCurrentUser = useCallback(async () => {
@@ -145,12 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (id === refreshId.current) {
         setUser(currentUser);
         setBootstrapError(null);
+        setProfileMissing(false);
       }
       return currentUser;
     } catch (error) {
       if (id === refreshId.current) {
         setUser(null);
         setBootstrapError(genericProfileError(error));
+        setProfileMissing(error instanceof ApiError && error.status === 404);
       }
       if (error instanceof ApiError && error.status === 401) {
         await getSupabaseClient().auth.signOut();
@@ -234,7 +242,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const pending = error instanceof ApiError && error.status === 404
           ? readPendingOnboarding(normalizedEmail)
           : null;
-        if (!pending) throw error;
+        if (!pending) {
+          // Keep the session: the signup page finishes the profile for this account.
+          if (error instanceof ApiError && error.status === 404) setProfileMissing(true);
+          throw error;
+        }
         currentUser = await completeStudentOnboarding(
           {
             fullName: pending.fullName,
@@ -248,12 +260,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearPendingOnboarding();
       }
       setUser(currentUser);
+      setProfileMissing(false);
       return currentUser;
     } catch (error) {
       setUser(null);
       if (error instanceof ApiError) {
         setBootstrapError(genericProfileError(error));
-        await getSupabaseClient().auth.signOut();
+        if (error.status !== 404) await getSupabaseClient().auth.signOut();
       }
       if (error instanceof AuthFlowError && error.code !== "INVALID_CREDENTIALS") {
         await getSupabaseClient().auth.signOut();
@@ -321,6 +334,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace("/login");
   }, [clearAuthState, router]);
 
+  const completeProfile = useCallback(async (request: StudentOnboardingRequest) => {
+    const currentUser = await completeStudentOnboarding(request);
+    setUser(currentUser);
+    setBootstrapError(null);
+    setProfileMissing(false);
+    clearPendingOnboarding();
+    return currentUser;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -333,8 +355,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signup,
       logout,
       refreshCurrentUser,
+      profileMissing,
+      completeProfile,
     }),
-    [bootstrapError, login, loading, logout, refreshCurrentUser, session, signup, user],
+    [bootstrapError, completeProfile, login, loading, logout, profileMissing, refreshCurrentUser, session, signup, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

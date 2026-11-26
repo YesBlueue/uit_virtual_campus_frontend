@@ -29,6 +29,9 @@ export function formatAcademicGroupOption(group: AcademicGroup): string {
   if (group.groupType === "SECTION") {
     return `Section ${group.sectionName ?? ""}`;
   }
+  if (group.groupType === "DEPARTMENT") {
+    return `${group.department ?? "Department"} (whole department)`;
+  }
   return formatMajor(group.major);
 }
 
