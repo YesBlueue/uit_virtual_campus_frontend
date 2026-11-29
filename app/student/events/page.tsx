@@ -9,17 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Tabs } from "@/components/ui/tabs";
 import { getClubs } from "@/lib/api/clubs";
-import { getEvents, getUpcomingEvents } from "@/lib/api/events";
+import { getUpcomingEvents } from "@/lib/api/events";
 import { eventContextLabel, eventErrorMessage } from "@/lib/events";
 import type { Club } from "@/lib/types/clubs";
 import type { Event } from "@/lib/types/events";
 
-type EventTab = "upcoming" | "all" | "hall";
-
 export default function EventsPage() {
-  const [tab, setTab] = useState<EventTab>("upcoming");
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [events, setEvents] = useState<Event[]>([]);
@@ -27,15 +23,10 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadEvents = (nextTab = tab) => {
+  const loadEvents = () => {
     setLoading(true);
     setError(null);
-    const request =
-      nextTab === "all"
-        ? getEvents()
-        : getUpcomingEvents(nextTab === "hall" ? { location: "Multipurpose Hall" } : {});
-
-    request
+    getUpcomingEvents()
       .then(setEvents)
       .catch((err) => {
         setEvents([]);
@@ -101,7 +92,7 @@ export default function EventsPage() {
         </div>
       )}
 
-      <div className="mb-6 flex flex-col gap-4">
+      <div className="mb-6">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
           <Field label="Search">
             <Input
@@ -127,19 +118,6 @@ export default function EventsPage() {
             </select>
           </Field>
         </div>
-        <Tabs
-          activeId={tab}
-          onSelect={(id) => {
-            const nextTab = id as EventTab;
-            setTab(nextTab);
-            loadEvents(nextTab);
-          }}
-          tabs={[
-            { id: "upcoming", label: "Upcoming" },
-            { id: "hall", label: "Multipurpose Hall" },
-            { id: "all", label: "All Events" },
-          ]}
-        />
       </div>
 
       {loading ? (
