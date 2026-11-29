@@ -122,7 +122,7 @@ export default function ClubsPage() {
       <Card padding={16} className="mb-6">
         <div className="mb-3 text-small font-medium text-heading">My Clubs</div>
         {loading ? (
-          <div className="h-6 w-48 animate-pulse rounded bg-gray-100" />
+          <div className="skeleton h-6 w-48 rounded" />
         ) : myClubs.length === 0 ? (
           <p className="text-body text-muted">You have not joined any clubs yet.</p>
         ) : (
@@ -143,11 +143,20 @@ export default function ClubsPage() {
       {loading ? (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
-            <Card key={i} className="space-y-3">
-              <div className="h-24 animate-pulse rounded-control bg-gray-100" />
-              <div className="h-4 w-40 animate-pulse rounded bg-gray-100" />
-              <div className="h-4 animate-pulse rounded bg-gray-100" />
-            </Card>
+            <div key={i} className="rounded-card border border-(--border-default) bg-gray-0">
+              <div className="flex gap-4 p-4">
+                <div className="skeleton size-16 shrink-0 rounded-control" />
+                <div className="flex-1 space-y-2 pt-1">
+                  <div className="skeleton h-4 w-3/5 rounded" />
+                  <div className="skeleton h-3 rounded" />
+                  <div className="skeleton h-3 w-4/5 rounded" />
+                </div>
+              </div>
+              <div className="flex justify-between border-t border-(--border-default) px-4 py-3">
+                <div className="skeleton h-3 w-20 rounded" />
+                <div className="skeleton h-3 w-20 rounded" />
+              </div>
+            </div>
           ))}
         </div>
       ) : shown.length === 0 ? (

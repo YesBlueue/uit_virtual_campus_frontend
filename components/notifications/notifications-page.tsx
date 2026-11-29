@@ -31,7 +31,17 @@ export function NotificationsPage({ role }: { role: "student" | "admin" }) {
 
       <div className="overflow-hidden rounded-card border border-(--border-default) bg-gray-0">
         {notifications.loading ? (
-          <p className="px-5 py-8 text-center text-body text-muted">Loading notifications...</p>
+          <div aria-busy="true" className="divide-y divide-(--border-default)">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex gap-3 px-5 py-4">
+                <div className="skeleton size-8 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton h-3.5 w-2/5 rounded" />
+                  <div className="skeleton h-3 w-4/5 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : notifications.items.length === 0 ? (
           <p className="px-5 py-8 text-center text-body text-muted">You&apos;re all caught up.</p>
         ) : (

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +16,7 @@ export function StatCard({
 }: {
   icon: LucideIcon;
   label: string;
-  value: string | number;
+  value: ReactNode;
   meta?: string;
   /** Where the figure comes from. A stat nobody can drill into is decoration. */
   href?: string;

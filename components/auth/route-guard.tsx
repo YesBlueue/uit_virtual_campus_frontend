@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
+import { AppLoading } from "@/components/ui/app-loading";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth/auth-provider";
 import type { AppRole } from "@/lib/api/me";
@@ -27,19 +28,11 @@ export function RouteGuard({
   }, [isAuthenticated, loading, pathname, router]);
 
   if (loading) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-gray-50 p-6 text-body text-muted">
-        Loading account...
-      </div>
-    );
+    return <AppLoading />;
   }
 
   if (!isAuthenticated) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-gray-50 p-6 text-body text-muted">
-        Redirecting to sign in...
-      </div>
-    );
+    return <AppLoading label="Redirecting to sign in…" />;
   }
 
   if (!allowed) {

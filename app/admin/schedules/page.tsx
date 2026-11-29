@@ -356,7 +356,8 @@ export default function SchedulesPage() {
 
       <Table<ScheduleRow>
         rows={rows}
-        empty={loading ? "Loading schedules..." : "No schedules found."}
+        loading={loading}
+        empty="No schedules found."
         columns={[
           { key: "subject", header: "Subject" },
           { key: "group", header: "Academic group" },

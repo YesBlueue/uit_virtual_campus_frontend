@@ -394,8 +394,8 @@ export default function MyClubPage() {
   if (loading) {
     return (
       <Card className="space-y-3">
-        <div className="h-6 w-56 animate-pulse rounded bg-gray-100" />
-        <div className="h-40 animate-pulse rounded bg-gray-100" />
+        <div className="skeleton h-6 w-56 rounded" />
+        <div className="skeleton h-40 rounded" />
       </Card>
     );
   }

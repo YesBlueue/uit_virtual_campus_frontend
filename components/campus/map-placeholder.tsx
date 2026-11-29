@@ -15,6 +15,7 @@ import type { AvailabilityConflict } from "@/lib/types/reservations";
 import type { Schedule } from "@/lib/types/timetable";
 import { cn } from "@/lib/utils";
 import type { CampusSceneHandle } from "./campus-scene";
+import { MapLoadingChip } from "./map-loading-chip";
 
 const SCHEDULE_WEEKDAYS = ISO_WEEKDAYS.slice(0, 5); // Mon-Fri, out of the 5 the user asked for
 
@@ -27,15 +28,19 @@ const CampusScene = dynamic(() => import("./campus-scene").then((m) => m.CampusS
 
 function MapLoadingGrid() {
   return (
-    <div
-      aria-hidden
-      className="absolute inset-0 opacity-60"
-      style={{
-        backgroundImage:
-          "linear-gradient(to right, var(--color-gray-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-gray-200) 1px, transparent 1px)",
-        backgroundSize: "40px 40px",
-      }}
-    />
+    <>
+      <div
+        aria-hidden
+        className="absolute inset-0 opacity-60"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, var(--color-gray-200) 1px, transparent 1px), linear-gradient(to bottom, var(--color-gray-200) 1px, transparent 1px)",
+          backgroundSize: "40px 40px",
+        }}
+      />
+      {/* The 3D code itself is still downloading here; no model percentage yet. */}
+      <MapLoadingChip />
+    </>
   );
 }
 
@@ -297,8 +302,8 @@ export function RoomDetailPopover({
           <div className="font-medium text-secondary">Upcoming events</div>
           {eventsLoading ? (
             <div className="mt-2 flex flex-col gap-2">
-              <div className="h-12 animate-pulse rounded-control bg-gray-100" />
-              <div className="h-12 animate-pulse rounded-control bg-gray-100" />
+              <div className="skeleton h-12 rounded-control" />
+              <div className="skeleton h-12 rounded-control" />
             </div>
           ) : eventsError ? (
             <div className="mt-2 rounded-card border border-error-border bg-error-bg px-3 py-2 text-error">
@@ -344,7 +349,7 @@ export function RoomDetailPopover({
           <div className="text-ink">{room.description ?? "No description available."}</div>
           {status === "occupied" &&
             (infoLoading ? (
-              <div className="mt-2 h-3 w-2/3 animate-pulse rounded-full bg-gray-200" />
+              <div className="skeleton mt-2 h-3 w-2/3 rounded-full bg-gray-200" />
             ) : infoError ? (
               <div className="mt-2 text-error">{infoError}</div>
             ) : (
@@ -364,7 +369,7 @@ export function RoomDetailPopover({
             <div className="mt-3">
               <div className="mb-1 font-medium text-secondary">Weekly schedule</div>
               {weekLoading ? (
-                <div className="h-28 animate-pulse rounded-control bg-gray-200" />
+                <div className="skeleton h-28 rounded-control bg-gray-200" />
               ) : weekError ? (
                 <div className="text-error">{weekError}</div>
               ) : (

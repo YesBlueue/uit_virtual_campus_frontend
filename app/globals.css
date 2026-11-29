@@ -158,3 +158,37 @@ body {
   outline: 2px solid var(--color-brand-500);
   outline-offset: 1px;
 }
+
+/* Loading placeholders: a soft highlight sweeping across grey blocks.
+   Usage: className="skeleton h-4 w-40 rounded" (shape it like the real content). */
+.skeleton {
+  background-color: color-mix(in srgb, var(--color-gray-100) 45%, var(--color-gray-200));
+  background-image: linear-gradient(
+    90deg,
+    transparent 0,
+    color-mix(in srgb, white 65%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 240px 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-shimmer 1.3s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: -240px 0; }
+  to { background-position: calc(100% + 240px) 0; }
+}
+
+@keyframes loading-bar {
+  from { left: -40%; }
+  to { left: 100%; }
+}
+
+@keyframes logo-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.92); opacity: 0.75; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .loading-anim { animation: none !important; }
+}

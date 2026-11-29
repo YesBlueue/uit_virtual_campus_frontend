@@ -15,12 +15,15 @@ export function Table<T extends Record<string, unknown>>({
   columns,
   rows,
   empty = "Nothing to show.",
+  loading = false,
   bare,
   className,
 }: {
   columns: Column<T>[];
   rows: T[];
   empty?: string;
+  /** Shows shimmer placeholder rows instead of the rows / empty message. */
+  loading?: boolean;
   /** Drops the outer border/radius — for tables sitting flush inside a Card. */
   bare?: boolean;
   /** Lets the empty state center in the full height of a flex/grid-stretched parent. */
@@ -52,7 +55,20 @@ export function Table<T extends Record<string, unknown>>({
               ))}
             </tr>
           </thead>
-          {rows.length > 0 && (
+          {loading && (
+            <tbody aria-busy="true">
+              {[0, 1, 2].map((i) => (
+                <tr key={i} className="border-b border-(--border-default) last:border-b-0">
+                  {columns.map((c, j) => (
+                    <td key={c.key} className="px-4 py-3.5">
+                      <div className={cn("skeleton h-3.5 rounded", j === 0 ? "w-4/5" : "w-3/5", c.align === "right" && "ml-auto")} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          )}
+          {!loading && rows.length > 0 && (
             <tbody>
               {rows.map((row, i) => (
                 <tr
@@ -77,7 +93,7 @@ export function Table<T extends Record<string, unknown>>({
           )}
         </table>
       </div>
-      {rows.length === 0 && (
+      {!loading && rows.length === 0 && (
         <div className="flex flex-1 items-center justify-center px-4 py-8 text-center text-body text-muted">
           {empty}
         </div>

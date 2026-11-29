@@ -3,7 +3,7 @@
 import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { MutableRefObject, ReactNode } from "react";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Bounds, Html, OrbitControls, useBounds, useGLTF } from "@react-three/drei";
+import { Bounds, Html, OrbitControls, useBounds, useGLTF, useProgress } from "@react-three/drei";
 import { AlertTriangle } from "lucide-react";
 import {
   ACESFilmicToneMapping,
@@ -17,6 +17,7 @@ import {
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Button } from "@/components/ui/button";
 import { roomDisplayName } from "@/lib/types/campus";
+import { MapLoadingChip } from "./map-loading-chip";
 import type { Room } from "@/lib/types/campus";
 
 export type CampusSceneHandle = {
@@ -368,6 +369,9 @@ export const CampusScene = forwardRef<
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
   const [renderError, setRenderError] = useState(false);
+  // Real download progress of the .glb model (drei tracks three's loaders).
+  const modelProgress = useProgress((s) => s.progress);
+  const modelLoading = useProgress((s) => s.active || s.progress < 100);
 
   useEffect(() => {
     const light = keyLightRef.current;
@@ -461,6 +465,7 @@ export const CampusScene = forwardRef<
         </Suspense>
         <OrbitControls ref={controlsRef} makeDefault minDistance={0.5} maxDistance={2000} />
       </Canvas>
+      {modelLoading && !renderError && <MapLoadingChip percent={modelProgress} />}
       {renderError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gray-0 px-6 text-center">
           <AlertTriangle size={24} className="text-error" />

@@ -235,7 +235,8 @@ export default function ApprovalsPage() {
 
       <Table<AdminReservationRow>
         rows={tableRows}
-        empty={loading ? "Loading reservation requests..." : "No reservation requests found."}
+        loading={loading}
+        empty="No reservation requests found."
         columns={[
           { key: "id", header: "Request", width: 100, render: (row) => `#${row.id}` },
           { key: "student", header: "Student" },

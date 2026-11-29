@@ -80,6 +80,10 @@ function nextReservationSubtext(reservation: Reservation | undefined): string {
   return `Next: ${date} · Rm ${reservation.roomNumber}`;
 }
 
+
+/** Shimmer placeholder for a stat value that is still loading. */
+const LOADING_VALUE = <span aria-label="Loading" className="skeleton inline-block h-6 w-8 rounded align-middle" />;
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const [roomCount, setRoomCount] = useState<number | null>(null);
@@ -202,28 +206,28 @@ export default function DashboardPage() {
         <StatCard
           icon={CalendarDays}
           label="Classes today"
-          value={timetableLoading ? "..." : todaysClasses.length}
+          value={timetableLoading ? LOADING_VALUE : todaysClasses.length}
           meta={timetableError ?? (schedules.length === 0 ? "No timetable available" : remainingClassesToday(todaysClasses))}
           href="/student/timetable"
         />
         <StatCard
           icon={DoorOpen}
           label="Rooms on campus"
-          value={roomCount ?? (roomCountError ? "!" : "...")}
+          value={roomCount ?? (roomCountError ? "!" : LOADING_VALUE)}
           meta={roomCountError ? "Campus rooms unavailable" : "Check a time to reserve"}
           href="/student/map"
         />
         <StatCard
           icon={ClipboardCheck}
           label="Pending reservations"
-          value={reservationsLoading ? "..." : pendingReservations.length}
+          value={reservationsLoading ? LOADING_VALUE : pendingReservations.length}
           meta={nextReservationSubtext(upcomingApproved)}
           href="/student/reservations"
         />
         <StatCard
           icon={CalendarClock}
           label="Upcoming events"
-          value={eventsLoading ? "..." : events.length}
+          value={eventsLoading ? LOADING_VALUE : events.length}
           meta={eventsError ?? (events[0] ? `Next: ${events[0].title}` : "No upcoming events")}
           href="/student/events"
         />
@@ -255,11 +259,8 @@ export default function DashboardPage() {
               { key: "room", header: "Room", align: "right", nowrap: true },
             ]}
             rows={todayRows}
-            empty={
-              timetableLoading
-                ? "Loading today's classes..."
-                : timetableError ?? (schedules.length === 0 ? "No current-term timetable." : "No classes today.")
-            }
+            loading={timetableLoading}
+            empty={timetableError ?? (schedules.length === 0 ? "No current-term timetable." : "No classes today.")}
           />
         </Card>
 
@@ -270,8 +271,8 @@ export default function DashboardPage() {
               <div className="text-body text-muted">{timetableError}</div>
             ) : timetableLoading ? (
               <div className="space-y-3">
-                <div className="h-4 w-36 animate-pulse rounded bg-gray-100" />
-                <div className="h-8 animate-pulse rounded bg-gray-100" />
+                <div className="skeleton h-4 w-36 rounded" />
+                <div className="skeleton h-8 rounded" />
               </div>
             ) : nextClass ? (
               <div>
@@ -316,8 +317,8 @@ export default function DashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {eventsLoading ? (
             <Card className="space-y-3">
-              <div className="aspect-[2/1] animate-pulse rounded-control bg-gray-100" />
-              <div className="h-5 w-48 animate-pulse rounded bg-gray-100" />
+              <div className="skeleton aspect-[2/1] rounded-control" />
+              <div className="skeleton h-5 w-48 rounded" />
             </Card>
           ) : eventsError ? (
             <Card>

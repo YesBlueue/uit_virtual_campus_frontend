@@ -211,10 +211,10 @@ export default function TimetablePage() {
 
       {loading ? (
         <Card className="space-y-3">
-          <div className="h-4 w-48 animate-pulse rounded bg-gray-100" />
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
+          <div className="skeleton h-4 w-48 rounded" />
+          <div className="skeleton h-10 rounded" />
+          <div className="skeleton h-10 rounded" />
+          <div className="skeleton h-10 rounded" />
         </Card>
       ) : error ? (
         <Card>

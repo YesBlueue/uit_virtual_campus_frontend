@@ -334,7 +334,8 @@ export default function ReservationsPage() {
           },
         ]}
         rows={rows}
-        empty={loading ? "Loading reservations..." : "You haven't made any reservations yet."}
+        loading={loading}
+        empty="You haven't made any reservations yet."
       />
 
       <Card padding={16} className="mt-4 bg-gray-50">
@@ -470,8 +471,8 @@ export default function ReservationsPage() {
         <div className="pb-2">
           {detailLoading ? (
             <div className="space-y-3">
-              <div className="h-4 w-48 animate-pulse rounded bg-gray-100" />
-              <div className="h-10 animate-pulse rounded bg-gray-100" />
+              <div className="skeleton h-4 w-48 rounded" />
+              <div className="skeleton h-10 rounded" />
             </div>
           ) : detailError ? (
             <Alert tone="error">{detailError}</Alert>

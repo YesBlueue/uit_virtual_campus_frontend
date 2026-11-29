@@ -266,9 +266,9 @@ export default function AdminEventsPage() {
 
       {loading ? (
         <Card className="space-y-3">
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
-          <div className="h-10 animate-pulse rounded bg-gray-100" />
+          <div className="skeleton h-10 rounded" />
+          <div className="skeleton h-10 rounded" />
+          <div className="skeleton h-10 rounded" />
         </Card>
       ) : (
         <Table<EventRow>
