@@ -27,6 +27,8 @@ function AdminShellContent({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const notifications = useNotifications();
   const [pendingReservationCount, setPendingReservationCount] = useState<number | null>(null);
 
@@ -82,6 +84,7 @@ function AdminShellContent({ children }: { children: ReactNode }) {
         collapsed={collapsed}
         onNotifications={() => toggle("notifications")}
         onProfile={() => toggle("profile")}
+        onMenu={() => setMobileNavOpen(true)}
         search={<Input icon={<Search size={16} />} placeholder="Search users, rooms or requests" />}
       />
       {menu === "notifications" && (
@@ -107,9 +110,11 @@ function AdminShellContent({ children }: { children: ReactNode }) {
           groups={navGroups}
           collapsed={collapsed}
           onToggle={() => setCollapsed((v) => !v)}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={closeMobileNav}
         />
         <main className={`min-w-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto"}`}>
-          <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-6"}>
+          <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-4 md:p-6"}>
             {children}
           </div>
         </main>

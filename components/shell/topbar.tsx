@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bell, MessageSquare } from "lucide-react";
+import { Bell, Menu, MessageSquare } from "lucide-react";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +43,7 @@ export function Topbar({
   onMessages,
   onNotifications,
   onProfile,
+  onMenu,
 }: {
   userInitials: string;
   notifications?: number;
@@ -53,13 +54,15 @@ export function Topbar({
   onMessages?: () => void;
   onNotifications?: () => void;
   onProfile: () => void;
+  /** Opens the navigation drawer on phones (the rail is hidden below `md`). */
+  onMenu?: () => void;
 }) {
   return (
     <header className="flex h-(--topbar-h) shrink-0 items-center bg-gray-0">
       {/* Continues the sidebar's teal up into the top-left corner. */}
       <div
         className={cn(
-          "flex h-full shrink-0 items-center bg-brand-900 transition-[width] duration-200 motion-reduce:transition-none",
+          "hidden h-full shrink-0 items-center bg-brand-900 transition-[width] md:flex duration-200 motion-reduce:transition-none",
           // Optically, not mathematically, centred: true centring reads as
           // misaligned against the left-aligned nav beneath it.
           collapsed ? "w-16 justify-center" : "w-(--sidebar-w) px-3.5",
@@ -68,9 +71,19 @@ export function Topbar({
         {collapsed ? <Logo markOnly size={34} /> : <Logo subtitle onDark dense size={36} />}
       </div>
 
-      <div className="flex h-full min-w-0 flex-1 items-center gap-4 border-b border-(--border-default) px-6">
-        <div className="max-w-[420px] flex-1">{search}</div>
-        <div className="ml-auto flex items-center gap-1">
+      <div className="flex h-full min-w-0 flex-1 items-center gap-2 border-b border-(--border-default) px-3 md:gap-4 md:px-6">
+        {onMenu && (
+          <button
+            type="button"
+            aria-label="Open menu"
+            onClick={onMenu}
+            className="grid size-9 shrink-0 place-items-center rounded-control text-ink hover:bg-gray-50 md:hidden"
+          >
+            <Menu size={20} />
+          </button>
+        )}
+        <div className="min-w-0 max-w-[420px] flex-1">{search}</div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {onNotifications && (
             <IconButton label="Notifications" count={notifications} onClick={onNotifications}>
               <Bell size={18} />
@@ -86,7 +99,7 @@ export function Topbar({
             aria-label="Open profile menu"
             onClick={onProfile}
             data-popover-trigger
-            className="ml-2 grid size-9 cursor-pointer place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
+            className="ml-1 grid size-9 cursor-pointer md:ml-2 place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
           >
             {userInitials}
           </button>

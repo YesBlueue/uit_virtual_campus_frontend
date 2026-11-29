@@ -41,7 +41,7 @@ export function Popover({
     <div
       ref={ref}
       className={cn(
-        "absolute top-14 right-6 z-60 overflow-hidden rounded-card border border-(--border-default) bg-gray-0 shadow-sm",
+        "absolute top-14 right-3 z-60 max-w-[calc(100vw-1.5rem)] overflow-hidden md:right-6 rounded-card border border-(--border-default) bg-gray-0 shadow-sm",
         className,
       )}
     >

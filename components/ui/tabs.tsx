@@ -16,7 +16,14 @@ export function Tabs({
   className?: string;
 }) {
   return (
-    <div className={cn("flex gap-1 border-b border-(--border-default)", className)}>
+    // Scrolls sideways when the tabs don't fit (phones). The divider is an inset
+    // shadow rather than a border so the active tab's underline isn't clipped.
+    <div
+      className={cn(
+        "no-scrollbar flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--border-default)]",
+        className,
+      )}
+    >
       {tabs.map((t) => {
         const active = t.id === activeId;
         return (
@@ -25,7 +32,7 @@ export function Tabs({
             type="button"
             onClick={() => onSelect(t.id)}
             className={cn(
-              "-mb-px flex cursor-pointer items-center gap-2 border-b-2 px-3 py-2 text-body font-medium",
+              "flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-2 text-body font-medium whitespace-nowrap",
               active
                 ? "border-brand-500 text-brand-600"
                 : "border-transparent text-muted hover:text-ink",

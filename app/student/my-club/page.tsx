@@ -460,7 +460,7 @@ export default function MyClubPage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-6 *:min-w-0 lg:grid-cols-[1.4fr_1fr]">
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader

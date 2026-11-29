@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -30,6 +30,8 @@ function StudentShellContent({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const [managedClubs, setManagedClubs] = useState<MyClub[]>([]);
   const notifications = useNotifications();
 
@@ -79,6 +81,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         collapsed={collapsed}
         onNotifications={() => toggle("notifications")}
         onProfile={() => toggle("profile")}
+        onMenu={() => setMobileNavOpen(true)}
         search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}
       />
       {menu === "notifications" && (
@@ -104,9 +107,11 @@ function StudentShellContent({ children }: { children: ReactNode }) {
           groups={navGroups}
           collapsed={collapsed}
           onToggle={() => setCollapsed((v) => !v)}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={closeMobileNav}
         />
         <main className={`min-w-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto"}`}>
-          <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-6"}>
+          <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-4 md:p-6"}>
             {children}
           </div>
         </main>

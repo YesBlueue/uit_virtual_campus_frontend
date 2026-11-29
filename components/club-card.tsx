@@ -13,7 +13,7 @@ export function ClubCard({ club }: { club: Club }) {
     // The whole card is the link: a bigger target than a small "View profile" button.
     <Link
       href={`/student/clubs/${club.clubId}`}
-      className="group flex flex-col rounded-card border border-(--border-default) bg-gray-0 transition-colors hover:border-brand-300 focus-visible:border-brand-500"
+      className="group flex min-w-0 flex-col rounded-card border border-(--border-default) bg-gray-0 transition-colors hover:border-brand-300 focus-visible:border-brand-500"
     >
       <div className="flex gap-4 p-4">
         <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-control border border-(--border-default) bg-brand-50">

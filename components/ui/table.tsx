@@ -37,7 +37,51 @@ export function Table<T extends Record<string, unknown>>({
         className,
       )}
     >
-      <div className="w-full overflow-x-auto">
+      {/* Phones: each row becomes a small card of label/value pairs. The first
+          column is the row's title; columns with no header (row actions) sit
+          at the bottom. A multi-column table doesn't fit a 375px screen. */}
+      {!loading && rows.length > 0 && (
+        <ul className="divide-y divide-(--border-default) md:hidden">
+          {rows.map((row, i) => {
+            const [first, ...rest] = columns;
+            const cell = (c: Column<T>) => (c.render ? c.render(row) : (row[c.key] as ReactNode));
+            const fields = rest.filter((c) => c.header);
+            const actions = rest.filter((c) => !c.header);
+            return (
+              <li key={i} className="flex flex-col gap-2 px-4 py-3">
+                <div className="text-body font-medium text-heading">{cell(first)}</div>
+                {fields.length > 0 && (
+                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-small">
+                    {fields.map((c) => (
+                      <div key={c.key} className="contents">
+                        <dt className="text-muted">{c.header}</dt>
+                        <dd className="text-right text-ink">{cell(c)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {actions.map((c) => (
+                  <div key={c.key} className="flex justify-end">
+                    {cell(c)}
+                  </div>
+                ))}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {loading && (
+        <div aria-busy="true" className="divide-y divide-(--border-default) md:hidden">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="space-y-2 px-4 py-3.5">
+              <div className="skeleton h-4 w-3/5 rounded" />
+              <div className="skeleton h-3 rounded" />
+              <div className="skeleton h-3 w-4/5 rounded" />
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="hidden w-full overflow-x-auto md:block">
         <table className="w-full border-collapse text-body">
           <thead>
             <tr className="border-b border-(--border-default) bg-gray-50">

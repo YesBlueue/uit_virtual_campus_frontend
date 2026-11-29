@@ -183,12 +183,14 @@ export default function CampusMapPage() {
         highlightedRoomIds={highlightedRoomIds}
         buildingOccupancy={buildingOccupancy}
       >
-        <div className="absolute top-4 left-4 z-20 flex w-[640px] max-w-[calc(100%-32px)] flex-col gap-2">
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1">
+        {/* Phones: leave room on the right for the zoom buttons, and wrap the
+            search onto its own line above the dropdown and Filters button. */}
+        <div className="absolute top-4 left-4 z-20 flex w-[640px] max-w-[calc(100%-76px)] flex-col gap-2 md:max-w-[calc(100%-32px)]">
+          <div className="flex flex-wrap gap-2 md:flex-nowrap">
+            <div className="min-w-0 basis-full md:basis-auto md:flex-1">
               <SearchAutocomplete onSelect={selectRoom} highlightedRoomIds={highlightedRoomIds} />
             </div>
-            <div className="w-52 shrink-0">
+            <div className="min-w-0 flex-1 md:w-52 md:flex-none">
               <Select
                 options={["All rooms", RESERVABLE_FILTER, OCCUPIED_FILTER, MY_CLASSES_FILTER, ...roomTypeOptions]}
                 value={roomFilter || "All rooms"}

@@ -192,3 +192,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton, .loading-anim { animation: none !important; }
 }
+
+/* Horizontal scrollers (tab rows) without a visible scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

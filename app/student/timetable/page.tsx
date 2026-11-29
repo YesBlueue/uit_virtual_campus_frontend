@@ -244,7 +244,7 @@ export default function TimetablePage() {
                 id: schedule.scheduleId,
                 time: formatScheduleRange(schedule),
                 subject: (
-                  <span className="flex min-w-[220px] flex-wrap items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2 md:min-w-[220px]">
                     <span>{schedule.subjectCode} - {schedule.subjectName}</span>
                     {schedule.courseType === "ELECTIVE" && <Badge tone="info">Elective</Badge>}
                   </span>
@@ -264,11 +264,24 @@ export default function TimetablePage() {
           return (
             <div className="grid gap-4">
               {days.map(({ day, dayRows }) => (
-                <section key={day.value}>
+                <section key={day.value} className="min-w-0">
                   <h2 className="mb-2 text-h3 font-semibold text-heading">
                     {isoWeekdayName(day.value)}
                   </h2>
+                  {/* Phones: a compact list; a 3-column table doesn't fit 375px. */}
+                  <ul className="divide-y divide-(--border-default) rounded-card border border-(--border-default) bg-gray-0 md:hidden">
+                    {dayRows.map((row) => (
+                      <li key={row.id} className="flex flex-col gap-1 px-4 py-3">
+                        <div className="flex items-baseline justify-between gap-3 text-small text-muted">
+                          <span className="whitespace-nowrap">{row.time}</span>
+                          <span className="whitespace-nowrap">{row.room}</span>
+                        </div>
+                        <div className="text-body text-ink">{row.subject}</div>
+                      </li>
+                    ))}
+                  </ul>
                   <Table<TimetableRow>
+                    className="hidden md:flex"
                     columns={[
                       { key: "time", header: "Time", width: 150, nowrap: true },
                       { key: "subject", header: "Subject" },
