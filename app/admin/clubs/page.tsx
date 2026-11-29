@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ImageInput } from "@/components/ui/image-input";
 
 type AdminClubRow = Record<string, unknown> & {
   id: number;
@@ -288,12 +289,8 @@ export default function AdminClubsPage() {
               />
             </Field>
           </div>
-          <Field label="Logo URL">
-            <Input
-              value={draft.logoUrl}
-              placeholder="https://..."
-              onChange={(event) => setDraft({ ...draft, logoUrl: event.target.value })}
-            />
+          <Field label="Logo">
+            <ImageInput shape="square" value={draft.logoUrl} onChange={(url) => setDraft({ ...draft, logoUrl: url })} />
           </Field>
         </div>
       </Modal>

@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ImageInput } from "@/components/ui/image-input";
 import {
   addClubGalleryItem,
   deleteClubGalleryItem,
@@ -504,11 +505,11 @@ export default function MyClubPage() {
                   />
                 </Field>
               </div>
-              <Field label="Logo URL">
-                <Input
+              <Field label="Logo">
+                <ImageInput
+                  shape="square"
                   value={profileDraft.logoUrl}
-                  placeholder="https://..."
-                  onChange={(event) => setProfileDraft({ ...profileDraft, logoUrl: event.target.value })}
+                  onChange={(url) => setProfileDraft({ ...profileDraft, logoUrl: url })}
                 />
               </Field>
             </div>
@@ -599,12 +600,8 @@ export default function MyClubPage() {
                   onChange={(event) => setEventDraft({ ...eventDraft, location: event.target.value })}
                 />
               </Field>
-              <Field label="Image URL">
-                <Input
-                  value={eventDraft.imageUrl}
-                  placeholder="https://..."
-                  onChange={(event) => setEventDraft({ ...eventDraft, imageUrl: event.target.value })}
-                />
+              <Field label="Image">
+                <ImageInput value={eventDraft.imageUrl} onChange={(url) => setEventDraft({ ...eventDraft, imageUrl: url })} />
               </Field>
               <Field label="Description">
                 <Textarea
@@ -656,12 +653,8 @@ export default function MyClubPage() {
           <CardHeader title="Gallery" subtitle={`${gallery.length} images`} />
           <div className="flex flex-col gap-4">
             <div className="grid gap-3">
-              <Field label="Image URL" required>
-                <Input
-                  placeholder="https://..."
-                  value={galleryDraft.imageUrl}
-                  onChange={(event) => setGalleryDraft({ ...galleryDraft, imageUrl: event.target.value })}
-                />
+              <Field label="Photo" required>
+                <ImageInput value={galleryDraft.imageUrl} onChange={(url) => setGalleryDraft({ ...galleryDraft, imageUrl: url })} />
               </Field>
               <Field label="Caption">
                 <Textarea

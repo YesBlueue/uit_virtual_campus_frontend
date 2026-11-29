@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ImageInput } from "@/components/ui/image-input";
 
 type EventRow = Record<string, unknown> & {
   id: number;
@@ -367,12 +368,8 @@ export default function AdminEventsPage() {
               onChange={(event) => setDraft({ ...draft, location: event.target.value })}
             />
           </Field>
-          <Field label="Image URL">
-            <Input
-              value={draft.imageUrl}
-              placeholder="https://..."
-              onChange={(event) => setDraft({ ...draft, imageUrl: event.target.value })}
-            />
+          <Field label="Image">
+            <ImageInput value={draft.imageUrl} onChange={(url) => setDraft({ ...draft, imageUrl: url })} />
           </Field>
           <Field label="Description">
             <Textarea
