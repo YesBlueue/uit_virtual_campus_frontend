@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
@@ -18,6 +19,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const busy = submitting || loading;
+  // The free-tier backend sleeps when idle and can take up to a minute to wake,
+  // so explain a long wait instead of leaving a silently greyed-out button.
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [busy]);
 
   useEffect(() => {
     if (!loading && isAuthenticated && user) {
@@ -89,9 +103,22 @@ export default function LoginPage() {
             required
           />
         </Field>
-        <Button type="submit" size="lg" fullWidth disabled={submitting || loading}>
-          {submitting ? "Signing in..." : "Sign in"}
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            disabled={busy}
+            iconLeft={busy ? <Loader2 size={16} className="animate-spin" /> : undefined}
+          >
+            {submitting ? "Signing in…" : loading ? "Connecting to server…" : "Sign in"}
+          </Button>
+          {slow && (
+            <p role="status" className="text-center text-small text-muted">
+              The server is waking up. This can take up to a minute the first time.
+            </p>
+          )}
+        </div>
         <p className="text-center text-small text-muted">
           Don&apos;t have an account?{" "}
           <Link href="/signup" className="font-medium text-brand-500 hover:underline">
