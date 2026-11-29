@@ -3,7 +3,7 @@
 import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { MutableRefObject, ReactNode } from "react";
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { Bounds, Html, OrbitControls, SoftShadows, useBounds, useGLTF } from "@react-three/drei";
+import { Bounds, Html, OrbitControls, useBounds, useGLTF } from "@react-three/drei";
 import { AlertTriangle } from "lucide-react";
 import {
   ACESFilmicToneMapping,
@@ -386,6 +386,8 @@ export const CampusScene = forwardRef<
     cam.updateProjectionMatrix();
     light.shadow.bias = -0.0005;
     light.shadow.mapSize.set(2048, 2048);
+    // Soft edges from three's built-in PCF filter (see the <Canvas> comment).
+    light.shadow.radius = 4;
   }, []);
 
   function dolly(factor: number) {
@@ -409,14 +411,10 @@ export const CampusScene = forwardRef<
         shadows
         gl={{ toneMapping: ACESFilmicToneMapping }}
         onCreated={({ gl }) => {
-          // A known drei SoftShadows race (see feature_3d_room_highlight memory)
-          // can corrupt three.js's shared shader-chunk global if this scene
-          // remounts before a prior instance's cleanup has run — e.g. navigating
-          // back to this page very quickly. When that happens every material's
-          // shader fails to compile and three.js can't recover on its own, so
-          // surface it instead of leaving a silently broken viewport. This is
-          // three.js's own hook for this (assigning it replaces, not adds to,
-          // its default console reporting — the message below replaces that).
+          // Safety net: if any material shader fails to compile, three.js can't
+          // recover on its own, so show a "reload" message instead of a silently
+          // broken viewport. Assigning this replaces three's default console
+          // reporting with the message below.
           let reported = false;
           gl.debug.onShaderError = () => {
             if (reported) return;
@@ -428,12 +426,12 @@ export const CampusScene = forwardRef<
           };
         }}
       >
-        {/* samples was 16: the PCSS shader does two unrolled texture-sample
-            loops of this length per fragment per shadow-casting light, so
-            this is the single biggest lever on shading cost. Dropped to 6
-            after measuring flat ~8fps whether idle or actively hovering —
-            see feature_3d_room_highlight memory for the before/after numbers. */}
-        <SoftShadows size={25} samples={8} />
+        {/* No drei <SoftShadows> here: its PCSS shader expects RGBA-packed shadow
+            maps, but three r18x uses depth-texture (sampler2DShadow) shadow maps
+            and MeshStandardMaterial no longer includes the packing chunk. Its
+            shader failed to compile whenever it was actually used (e.g. opening
+            the map right after the site loads), showing the "didn't render"
+            error. Three's own PCF filter + light.shadow.radius gives soft edges. */}
         <ambientLight intensity={0.6} />
         <hemisphereLight args={["#dfe9ff", "#463626", 0.65]} />
         <directionalLight ref={keyLightRef} position={[50, 80, 50]} intensity={2.1} castShadow />
