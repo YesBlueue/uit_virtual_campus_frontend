@@ -47,8 +47,11 @@ export function TimetableGrid({
   semesterSchedules,
   imported,
   toolbarExtra,
+  selectors,
   onSaved,
 }: {
+  /** Semester and group pickers, shown at the left of the header row. */
+  selectors: React.ReactNode;
   semester: Semester;
   group: AcademicGroup;
   groups: AcademicGroup[];
@@ -207,55 +210,65 @@ export function TimetableGrid({
   };
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-small text-muted">
-          <Copy size={14} />
-          <select
-            className="h-8 rounded-control border border-(--border-default) bg-gray-0 px-2 text-small text-heading"
-            value=""
-            onChange={(e) => e.target.value && copyFrom(Number(e.target.value))}
-          >
-            <option value="">Copy classes from…</option>
-            {groups
-              .filter((g) => g.groupId !== groupId)
-              .map((g) => (
-                <option key={g.groupId} value={g.groupId}>
-                  {formatAcademicGroup(g)}
-                </option>
-              ))}
-          </select>
-        </label>
-        {toolbarExtra}
-        <span className="ml-auto text-small text-muted">
-          {Object.keys(grid).length} classes
-          {pending > 0 && <> · <span className="font-medium text-brand-600">{pending} unsaved</span></>}
-          {clashCount > 0 && <> · <span className="font-medium text-warning">{clashCount} room clash{clashCount === 1 ? "" : "es"}</span></>}
-          {flaggedCount > 0 && <> · <span className="font-medium text-warning">{flaggedCount} to check</span></>}
-        </span>
-        {flaggedCount > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setGrid((current) =>
-                Object.fromEntries(Object.entries(current).map(([k, c]) => [k, { ...c, note: undefined }])),
-              )
-            }
-          >
-            Accept all
+    <GridPanel
+      selectors={selectors}
+      actions={
+        <>
+          <span className="text-small text-muted">
+            {Object.keys(grid).length} classes
+            {pending > 0 && <> · <span className="font-medium text-brand-600">{pending} unsaved</span></>}
+            {clashCount > 0 && <> · <span className="font-medium text-warning">{clashCount} room clash{clashCount === 1 ? "" : "es"}</span></>}
+            {flaggedCount > 0 && <> · <span className="font-medium text-warning">{flaggedCount} to check</span></>}
+          </span>
+          {pending > 0 && (
+            <Button size="sm" variant="ghost" iconLeft={<RotateCcw size={14} />} onClick={() => setGrid(original)} disabled={saving}>
+              Discard
+            </Button>
+          )}
+          <Button size="sm" iconLeft={<Save size={14} />} onClick={save} disabled={!pending || saving}>
+            {saving ? "Saving…" : "Save timetable"}
           </Button>
-        )}
-        {pending > 0 && (
-          <Button size="sm" variant="ghost" iconLeft={<RotateCcw size={14} />} onClick={() => setGrid(original)} disabled={saving}>
-            Discard
-          </Button>
-        )}
-        <Button size="sm" iconLeft={<Save size={14} />} onClick={save} disabled={!pending || saving}>
-          {saving ? "Saving…" : "Save timetable"}
-        </Button>
-      </div>
-
+        </>
+      }
+      tools={
+        <>
+          <span className="text-small font-medium text-muted">Fill faster</span>
+          <label className="relative flex items-center">
+            <Copy size={14} className="pointer-events-none absolute left-2.5 text-muted" />
+            <select
+              aria-label="Copy classes from another academic group"
+              className="h-8 rounded-control border border-(--border-default) bg-gray-0 pr-2 pl-8 text-small text-heading"
+              value=""
+              onChange={(e) => e.target.value && copyFrom(Number(e.target.value))}
+            >
+              <option value="">Copy from another group…</option>
+              {groups
+                .filter((g) => g.groupId !== groupId)
+                .map((g) => (
+                  <option key={g.groupId} value={g.groupId}>
+                    {formatAcademicGroup(g)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {toolbarExtra}
+          {flaggedCount > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="sm:ml-auto"
+              onClick={() =>
+                setGrid((current) =>
+                  Object.fromEntries(Object.entries(current).map(([k, c]) => [k, { ...c, note: undefined }])),
+                )
+              }
+            >
+              Accept all checks
+            </Button>
+          )}
+        </>
+      }
+    >
       {copyNote && (
         <Alert tone="info" onDismiss={() => setCopyNote(null)}>
           {copyNote}
@@ -369,6 +382,38 @@ export function TimetableGrid({
           onClose={() => setEditing(null)}
         />
       )}
+    </GridPanel>
+  );
+}
+
+/**
+ * The week grid's frame: a header row (semester/group pickers on the left,
+ * status and Save on the right), an optional row of fill tools, then the body.
+ * Also used by the page as a placeholder before a group is chosen.
+ */
+export function GridPanel({
+  selectors,
+  actions,
+  tools,
+  children,
+}: {
+  selectors: React.ReactNode;
+  actions?: React.ReactNode;
+  tools?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-card border border-(--border-default) bg-gray-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-(--border-default) p-3">
+        <div className="flex flex-wrap items-center gap-2 *:min-w-0">{selectors}</div>
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
+      </div>
+      {tools && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-(--border-default) bg-gray-50 px-3 py-2">
+          {tools}
+        </div>
+      )}
+      <div className="grid gap-4 p-3">{children}</div>
     </div>
   );
 }

@@ -28,8 +28,9 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
-import { TimetableGrid } from "@/components/admin/timetable-grid";
+import { GridPanel, TimetableGrid } from "@/components/admin/timetable-grid";
 import { TimetablePhotoImport } from "@/components/admin/timetable-photo-import";
 import { gridFromSchedules, type Grid } from "@/lib/timetable-grid";
 import { importToGrid } from "@/lib/timetable-import";
@@ -341,12 +342,55 @@ export default function SchedulesPage() {
       .finally(() => setDeletingId(null));
   };
 
+  const selectClass = "h-9 rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading";
+  const changeFilter = (field: "semesterId" | "academicGroupId", value: string) => {
+    setImported(null);
+    setImportReport(null);
+    setFilters((current) => ({ ...current, [field]: value }));
+  };
+  const semesterSelect = (className: string) => (
+    <select
+      aria-label="Semester"
+      className={cn(selectClass, className)}
+      value={filters.semesterId}
+      onChange={(event) => changeFilter("semesterId", event.target.value)}
+    >
+      <option value="">{view === "grid" ? "Choose a semester…" : "All semesters"}</option>
+      {semesters.map((semester) => (
+        <option key={semester.semesterId} value={semester.semesterId}>
+          {semester.name}
+        </option>
+      ))}
+    </select>
+  );
+  const groupSelect = (className: string) => (
+    <select
+      aria-label="Academic group"
+      className={cn(selectClass, className)}
+      value={filters.academicGroupId}
+      onChange={(event) => changeFilter("academicGroupId", event.target.value)}
+    >
+      <option value="">{view === "grid" ? "Choose an academic group…" : "All academic groups"}</option>
+      {academicGroups.map((group) => (
+        <option key={group.groupId} value={group.groupId}>
+          {formatAcademicGroup(group)}
+        </option>
+      ))}
+    </select>
+  );
+  const gridSelectors = (
+    <>
+      {semesterSelect("w-full font-medium sm:w-48")}
+      {groupSelect("w-full font-medium sm:w-56")}
+    </>
+  );
+
   return (
     <div>
       <PageHeader
         breadcrumb={["Admin", "Schedules"]}
         title="Schedules"
-        description="Pick a semester and academic group, then fill in the week."
+        description="Pick a semester and academic group, then click a slot to add or change a class."
         actions={
           view === "list" ? (
             <Button iconLeft={<Plus size={16} />} onClick={startCreate}>
@@ -387,14 +431,8 @@ export default function SchedulesPage() {
         ]}
       />
 
-      <div
-        className={
-          view === "list"
-            ? "mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end"
-            : "mb-4 grid gap-4 sm:grid-cols-2 md:max-w-[440px]"
-        }
-      >
-        {view === "list" && (
+      {view === "list" && (
+        <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end">
           <Field label="Search">
             <Input
               icon={<Search size={16} />}
@@ -403,44 +441,10 @@ export default function SchedulesPage() {
               onChange={(event) => setQuery(event.target.value)}
             />
           </Field>
-        )}
-        <Field label="Semester">
-          <select
-            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
-            value={filters.semesterId}
-            onChange={(event) => {
-              setImported(null);
-              setImportReport(null);
-              setFilters((current) => ({ ...current, semesterId: event.target.value }));
-            }}
-          >
-            <option value="">All semesters</option>
-            {semesters.map((semester) => (
-              <option key={semester.semesterId} value={semester.semesterId}>
-                {semester.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Academic group">
-          <select
-            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
-            value={filters.academicGroupId}
-            onChange={(event) => {
-              setImported(null);
-              setImportReport(null);
-              setFilters((current) => ({ ...current, academicGroupId: event.target.value }));
-            }}
-          >
-            <option value="">All academic groups</option>
-            {academicGroups.map((group) => (
-              <option key={group.groupId} value={group.groupId}>
-                {formatAcademicGroup(group)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+          <Field label="Semester">{semesterSelect("w-full")}</Field>
+          <Field label="Academic group">{groupSelect("w-full")}</Field>
+        </div>
+      )}
 
       {view === "grid" && importReport && (
         <div className="mb-4">
@@ -466,6 +470,7 @@ export default function SchedulesPage() {
             offerings={offerings}
             semesterSchedules={semesterSchedules}
             imported={imported}
+            selectors={gridSelectors}
             toolbarExtra={
               <TimetablePhotoImport
                 onRead={applyPhotoImport}
@@ -475,9 +480,11 @@ export default function SchedulesPage() {
             onSaved={afterGridSave}
           />
         ) : (
-          <div className="rounded-card border border-dashed border-(--border-default) px-6 py-12 text-center text-body text-muted">
-            {gridSemester && gridGroup ? "Loading the timetable…" : "Choose a semester and an academic group to edit their week."}
-          </div>
+          <GridPanel selectors={gridSelectors}>
+            <p className="px-3 py-10 text-center text-body text-muted">
+              {gridSemester && gridGroup ? "Loading the timetable…" : "Choose a semester and an academic group to edit their week."}
+            </p>
+          </GridPanel>
         ))}
 
       {view === "list" && (
