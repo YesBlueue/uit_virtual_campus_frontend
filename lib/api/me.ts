@@ -49,7 +49,9 @@ export interface StudentOnboardingRequest {
 }
 
 export function getCurrentUser(accessToken?: string): Promise<CurrentUser> {
-  return apiFetch<CurrentUser>("/api/me", { method: "GET", accessToken });
+  // Give up after 90 s (a sleeping server wakes in under a minute) so sign-in
+  // shows an error instead of spinning forever on a stalled connection.
+  return apiFetch<CurrentUser>("/api/me", { method: "GET", accessToken, signal: AbortSignal.timeout(90_000) });
 }
 
 export function completeStudentOnboarding(

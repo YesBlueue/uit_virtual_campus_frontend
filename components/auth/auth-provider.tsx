@@ -143,11 +143,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileMissing(false);
   }, []);
 
-  const refreshCurrentUser = useCallback(async () => {
+  const refreshCurrentUser = useCallback(async (accessToken?: string) => {
     const id = ++refreshId.current;
     refreshesInFlight.current += 1;
     try {
-      const currentUser = await getCurrentUser();
+      const currentUser = await getCurrentUser(accessToken);
       if (id === refreshId.current) {
         setUser(currentUser);
         setBootstrapError(null);
@@ -190,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
 
       if (data.session) {
-        await refreshCurrentUser();
+        await refreshCurrentUser(data.session.access_token);
       } else {
         setUser(null);
       }
@@ -198,7 +198,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (mounted && refreshesInFlight.current === 0) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+    // Keep this callback synchronous. Supabase runs it while holding its auth lock
+    // (e.g. when a phone returns to the tab and the session is refreshed), so
+    // awaiting the slow /api/me call or another auth call here can stall every
+    // later auth call, including signInWithPassword, leaving "Signing in…" stuck.
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
 
@@ -209,8 +213,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
-        await refreshCurrentUser();
-        if (mounted && refreshesInFlight.current === 0) setLoading(false);
+        setTimeout(async () => {
+          if (!mounted) return;
+          await refreshCurrentUser(nextSession.access_token);
+          if (mounted && refreshesInFlight.current === 0) setLoading(false);
+        }, 0);
       }
     });
 
