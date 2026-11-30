@@ -114,8 +114,8 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : loading ? "Connecting to server…" : "Sign in"}
           </Button>
           {slow && (
-            <p role="status" className="text-center text-small text-muted">
-              The server is waking up.<br />This can take up to a minute the first time.
+            <p role="status" className="text-center text-small text-muted sm:whitespace-nowrap">
+              The server is waking up. This can take up to a minute.
             </p>
           )}
         </div>
