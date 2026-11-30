@@ -1,0 +1,73 @@
+import { cellKey, NO_ROOM, type Grid } from "@/lib/timetable-grid";
+import { isoWeekdayName } from "@/lib/timetable";
+import { UIT_PERIODS } from "@/lib/time";
+import type { Room } from "@/lib/types/campus";
+import type { Subject, TimetableImportResult } from "@/lib/types/timetable";
+
+/** "CST 2101", "cst-2101" and "CST2101" all compare equal. */
+const normalize = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * Turns what the photo reader found into grid cells for review. Every cell it
+ * had to guess at (or couldn't match exactly) gets a `note`, so it shows in
+ * amber. Classes that can't be placed at all are listed in `skipped`.
+ */
+export function importToGrid(
+  result: TimetableImportResult,
+  subjects: Subject[],
+  rooms: Room[],
+  existing: Grid,
+): { grid: Grid; skipped: string[] } {
+  const subjectByCode = new Map(subjects.map((s) => [normalize(s.subjectCode), s]));
+  const roomByNumber = new Map(rooms.map((r) => [normalize(r.roomNumber), r]));
+  const periodIds = new Set<string>(UIT_PERIODS.map((p) => p.id));
+  const grid: Grid = {};
+  const skipped: string[] = [];
+  // Rooms seen per subject, to fill in a room the photo didn't show.
+  const roomForSubject = new Map<number, number>();
+
+  const where = (day: number, period: number) => `${isoWeekdayName(day)} period ${period}`;
+
+  for (const c of result.classes) {
+    const periodId = String(c.period);
+    if (c.dayOfWeek < 1 || c.dayOfWeek > 6 || !periodIds.has(periodId)) {
+      skipped.push(`"${c.rawText || c.subjectCode}": couldn't tell which day or period it's in.`);
+      continue;
+    }
+    const subject = subjectByCode.get(normalize(c.subjectCode));
+    if (!subject) {
+      skipped.push(`${where(c.dayOfWeek, c.period)}: subject "${c.subjectCode || c.rawText}" isn't in the subject list. Add it, then set this slot by hand.`);
+      continue;
+    }
+    const room = c.roomNumber ? roomByNumber.get(normalize(c.roomNumber)) : undefined;
+    const notes: string[] = [];
+    if (c.uncertain) notes.push(c.note || "The reader wasn't sure about this class.");
+    if (c.roomNumber && !room) notes.push(`Room "${c.roomNumber}" isn't a known room.`);
+    if (!c.roomNumber) notes.push("No room was shown for this class.");
+
+    const key = cellKey(c.dayOfWeek, periodId);
+    grid[key] = {
+      subjectId: subject.subjectId,
+      roomId: room?.roomId ?? NO_ROOM,
+      // Replacing a class already in that slot updates it rather than adding a second one.
+      scheduleId: existing[key]?.scheduleId,
+      note: notes.length ? notes.join(" ") : undefined,
+    };
+    if (room) roomForSubject.set(subject.subjectId, room.roomId);
+  }
+
+  // Fill missing rooms from the same subject elsewhere in the photo or the saved week.
+  for (const [key, cell] of Object.entries(grid)) {
+    if (cell.roomId !== NO_ROOM) continue;
+    const fallback =
+      roomForSubject.get(cell.subjectId) ??
+      Object.values(existing).find((c) => c.subjectId === cell.subjectId)?.roomId;
+    // Otherwise keep the class with no room (NO_ROOM): it shows as "Pick a room"
+    // and blocks Save, which is quicker to fix than retyping a dropped class.
+    grid[key] = fallback
+      ? { ...cell, roomId: fallback, note: `${cell.note ?? ""} Room was filled in from this subject's other classes.`.trim() }
+      : { ...cell, roomId: NO_ROOM, note: `${cell.note ?? ""} Pick a room.`.trim() };
+  }
+
+  return { grid, skipped };
+}

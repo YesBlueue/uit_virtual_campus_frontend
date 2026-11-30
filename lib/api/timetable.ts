@@ -9,6 +9,7 @@ import type {
   ScheduleRequest,
   Semester,
   Subject,
+  TimetableImportResult,
 } from "@/lib/types/timetable";
 
 export function getMyTimetable(): Promise<Schedule[]> {
@@ -55,4 +56,11 @@ export function getCourseOfferings(filters: ScheduleFilters = {}): Promise<Cours
 
 export function createCourseOffering(request: CourseOfferingRequest): Promise<CourseOffering> {
   return apiFetch<CourseOffering>("/api/course-offerings", { method: "POST", body: { ...request } });
+}
+
+/** Sends a timetable photo/PDF to the backend, which reads it with Claude. Read-only. */
+export function importTimetablePhoto(file: File): Promise<TimetableImportResult> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<TimetableImportResult>("/api/admin/timetable-import", { method: "POST", body });
 }

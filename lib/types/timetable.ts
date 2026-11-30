@@ -71,3 +71,20 @@ export interface ScheduleFilters {
   subjectId?: number;
   roomId?: number;
 }
+
+/** What the backend's timetable photo reader found (nothing is saved). */
+export interface ImportedClass {
+  dayOfWeek: number;
+  period: number;
+  subjectCode: string;
+  roomNumber: string;
+  rawText: string;
+  uncertain: boolean;
+  note: string;
+}
+
+export interface TimetableImportResult {
+  groupLabel: string;
+  classes: ImportedClass[];
+  warnings: string[];
+}

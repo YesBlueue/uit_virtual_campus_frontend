@@ -28,6 +28,12 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
+import { TimetableGrid } from "@/components/admin/timetable-grid";
+import { TimetablePhotoImport } from "@/components/admin/timetable-photo-import";
+import { gridFromSchedules, type Grid } from "@/lib/timetable-grid";
+import { importToGrid } from "@/lib/timetable-import";
+import type { TimetableImportResult } from "@/lib/types/timetable";
 
 type ScheduleRow = Record<string, unknown> & {
   id: number;
@@ -78,6 +84,14 @@ export default function SchedulesPage() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  // Every schedule in the selected semester (all groups): the grid needs it for
+  // room-clash checks and "copy from another section".
+  const [semesterSchedules, setSemesterSchedules] = useState<Schedule[] | null>(null);
+  const [gridVersion, setGridVersion] = useState(0);
+  // A photo import pre-fills the grid as unsaved changes (remounted via gridVersion).
+  const [imported, setImported] = useState<Grid | null>(null);
+  const [importReport, setImportReport] = useState<string[] | null>(null);
 
   const selectedFilters = {
     semesterId: filters.semesterId ? Number(filters.semesterId) : undefined,
@@ -156,6 +170,52 @@ export default function SchedulesPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.semesterId, filters.academicGroupId]);
+
+  useEffect(() => {
+    if (!filters.semesterId) return;
+    let mounted = true;
+    getSchedules({ semesterId: Number(filters.semesterId) })
+      .then((data) => mounted && setSemesterSchedules(data))
+      .catch((err) => mounted && setError(scheduleErrorMessage(err)));
+    return () => {
+      mounted = false;
+    };
+  }, [filters.semesterId, gridVersion]);
+
+  const gridSemester = semesters.find((item) => item.semesterId === Number(filters.semesterId));
+  const gridGroup = academicGroups.find((item) => item.groupId === Number(filters.academicGroupId));
+
+  const applyPhotoImport = (result: TimetableImportResult) => {
+    if (!gridGroup || !semesterSchedules) return;
+    const existing = gridFromSchedules(semesterSchedules.filter((s) => s.academicGroup.groupId === gridGroup.groupId)).grid;
+    const { grid, skipped } = importToGrid(result, subjects, rooms, existing);
+    const found = Object.keys(grid).length;
+    setImported(grid);
+    setGridVersion((v) => v + 1);
+    setImportReport([
+      found
+        ? `Read ${found} class${found === 1 ? "" : "es"}${result.groupLabel ? ` from the timetable for "${result.groupLabel}"` : ""}. They're in the grid as unsaved changes; anything amber needs a check. Nothing is saved until you click Save timetable.`
+        : "No classes could be placed in the grid from that file.",
+      ...(result.groupLabel ? [`Make sure "${result.groupLabel}" is ${formatAcademicGroup(gridGroup)}.`] : []),
+      ...result.warnings,
+      ...skipped,
+    ]);
+  };
+
+  const afterGridSave = (message: string) => {
+    setImported(null);
+    setImportReport(null);
+    setNotice({ tone: "success", text: message });
+    // Refresh everything the grid and list read, then remount the grid on it.
+    Promise.all([getCourseOfferings(), getSchedules(selectedFilters), getSchedules({ semesterId: Number(filters.semesterId) })])
+      .then(([offeringData, scheduleData, semesterData]) => {
+        setOfferings(offeringData);
+        setSchedules([...scheduleData].sort(sortSchedules));
+        setSemesterSchedules(semesterData);
+        setGridVersion((v) => v + 1);
+      })
+      .catch((err) => setError(scheduleErrorMessage(err)));
+  };
 
   const filteredOfferings = useMemo(
     () =>
@@ -286,11 +346,13 @@ export default function SchedulesPage() {
       <PageHeader
         breadcrumb={["Admin", "Schedules"]}
         title="Schedules"
-        description="Manage timetable entries by semester, academic group, subject, room, day and local UIT period."
+        description="Pick a semester and academic group, then fill in the week."
         actions={
-          <Button iconLeft={<Plus size={16} />} onClick={startCreate}>
-            Add class
-          </Button>
+          view === "list" ? (
+            <Button iconLeft={<Plus size={16} />} onClick={startCreate}>
+              Add class
+            </Button>
+          ) : undefined
         }
       />
 
@@ -315,20 +377,42 @@ export default function SchedulesPage() {
         </div>
       )}
 
-      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end">
-        <Field label="Search">
-          <Input
-            icon={<Search size={16} />}
-            placeholder="Subject, group, or room"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </Field>
+      <Tabs
+        className="mb-4"
+        activeId={view}
+        onSelect={(id) => setView(id as "grid" | "list")}
+        tabs={[
+          { id: "grid", label: "Week grid" },
+          { id: "list", label: "List" },
+        ]}
+      />
+
+      <div
+        className={
+          view === "list"
+            ? "mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px] md:items-end"
+            : "mb-4 grid gap-4 sm:grid-cols-2 md:max-w-[440px]"
+        }
+      >
+        {view === "list" && (
+          <Field label="Search">
+            <Input
+              icon={<Search size={16} />}
+              placeholder="Subject, group, or room"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </Field>
+        )}
         <Field label="Semester">
           <select
             className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
             value={filters.semesterId}
-            onChange={(event) => setFilters((current) => ({ ...current, semesterId: event.target.value }))}
+            onChange={(event) => {
+              setImported(null);
+              setImportReport(null);
+              setFilters((current) => ({ ...current, semesterId: event.target.value }));
+            }}
           >
             <option value="">All semesters</option>
             {semesters.map((semester) => (
@@ -342,7 +426,11 @@ export default function SchedulesPage() {
           <select
             className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
             value={filters.academicGroupId}
-            onChange={(event) => setFilters((current) => ({ ...current, academicGroupId: event.target.value }))}
+            onChange={(event) => {
+              setImported(null);
+              setImportReport(null);
+              setFilters((current) => ({ ...current, academicGroupId: event.target.value }));
+            }}
           >
             <option value="">All academic groups</option>
             {academicGroups.map((group) => (
@@ -354,6 +442,45 @@ export default function SchedulesPage() {
         </Field>
       </div>
 
+      {view === "grid" && importReport && (
+        <div className="mb-4">
+          <Alert tone="info" title="Timetable photo read" onDismiss={() => setImportReport(null)}>
+            <ul className="list-disc pl-4">
+              {importReport.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </Alert>
+        </div>
+      )}
+
+      {view === "grid" &&
+        (gridSemester && gridGroup && semesterSchedules ? (
+          <TimetableGrid
+            key={`${gridSemester.semesterId}-${gridGroup.groupId}-${gridVersion}`}
+            semester={gridSemester}
+            group={gridGroup}
+            groups={academicGroups}
+            subjects={subjects}
+            rooms={rooms}
+            offerings={offerings}
+            semesterSchedules={semesterSchedules}
+            imported={imported}
+            toolbarExtra={
+              <TimetablePhotoImport
+                onRead={applyPhotoImport}
+                onError={(text) => setNotice({ tone: "error", text })}
+              />
+            }
+            onSaved={afterGridSave}
+          />
+        ) : (
+          <div className="rounded-card border border-dashed border-(--border-default) px-6 py-12 text-center text-body text-muted">
+            {gridSemester && gridGroup ? "Loading the timetable…" : "Choose a semester and an academic group to edit their week."}
+          </div>
+        ))}
+
+      {view === "list" && (
       <Table<ScheduleRow>
         rows={rows}
         loading={loading}
@@ -388,6 +515,7 @@ export default function SchedulesPage() {
           },
         ]}
       />
+      )}
 
       <Modal
         open={open}
