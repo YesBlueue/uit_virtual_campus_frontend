@@ -37,7 +37,7 @@ export function AppLoading({ label = "Connecting to campus…" }: { label?: stri
         <p
           className={`max-w-xs text-small text-muted transition-opacity duration-500 ${slow ? "opacity-100" : "opacity-0"}`}
         >
-          The server is waking up. This can take up to a minute the first time.
+          The server is waking up.<br />This can take up to a minute the first time.
         </p>
       </div>
     </div>

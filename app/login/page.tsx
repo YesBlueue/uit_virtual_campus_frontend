@@ -115,7 +115,7 @@ export default function LoginPage() {
           </Button>
           {slow && (
             <p role="status" className="text-center text-small text-muted">
-              The server is waking up. This can take up to a minute the first time.
+              The server is waking up.<br />This can take up to a minute the first time.
             </p>
           )}
         </div>
