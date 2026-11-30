@@ -50,6 +50,7 @@ import type {
   MyClub,
 } from "@/lib/types/clubs";
 import type { Event } from "@/lib/types/events";
+import { mediaUrl } from "@/lib/media";
 
 type PublicMemberRow = Record<string, unknown> & {
   id: number;
@@ -679,7 +680,7 @@ export default function MyClubPage() {
                   <figure key={item.galleryId} className="overflow-hidden rounded-control border border-(--border-default)">
                     <div className="relative grid aspect-video place-items-center bg-gray-100">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.imageUrl} alt={item.caption ?? ""} className="h-full w-full object-cover" />
+                      <img src={mediaUrl(item.imageUrl)} alt={item.caption ?? ""} className="h-full w-full object-cover" />
                       <Button
                         className="absolute top-2 right-2"
                         size="sm"

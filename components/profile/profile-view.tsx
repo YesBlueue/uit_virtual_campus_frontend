@@ -1,4 +1,5 @@
 import { DetailsCard, type Detail } from "@/components/details-card";
+import { mediaUrl } from "@/lib/media";
 
 export function ProfileView({
   initials,
@@ -20,7 +21,7 @@ export function ProfileView({
           profileImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={profileImage}
+              src={mediaUrl(profileImage)}
               alt=""
               className="size-16 shrink-0 rounded-full object-cover"
             />

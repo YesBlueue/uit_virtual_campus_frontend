@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ACCEPTED_IMAGE_TYPES, uploadImage } from "@/lib/api/uploads";
 import { cn } from "@/lib/utils";
+import { mediaUrl } from "@/lib/media";
 
 /**
  * Image field: upload a photo from the device (stored in Supabase Storage),
@@ -54,7 +55,7 @@ export function ImageInput({
             <Loader2 size={18} className="animate-spin text-icon-muted" />
           ) : value ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={value} alt="" className="h-full w-full object-cover" />
+            <img src={mediaUrl(value)} alt="" className="h-full w-full object-cover" />
           ) : (
             <ImageIcon size={18} className="text-icon-muted" />
           )}

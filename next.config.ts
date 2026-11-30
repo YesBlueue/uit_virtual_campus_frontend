@@ -1,11 +1,15 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-};
+const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
 
-module.exports = {
-  allowedDevOrigins: ['10.0.85.2'],
-}
+const nextConfig: NextConfig = {
+  allowedDevOrigins: ["10.0.85.2"],
+  // Proxy Supabase (auth, database, storage) through this site, because some
+  // mobile networks block supabase.co. See lib/auth/supabase.ts and lib/media.ts.
+  async rewrites() {
+    if (!supabaseUrl) return [];
+    return [{ source: "/supabase/:path*", destination: `${supabaseUrl}/:path*` }];
+  },
+};
 
 export default nextConfig;

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { eventContextLabel, formatEventDateTimeRange } from "@/lib/events";
 import type { Event } from "@/lib/types/events";
+import { mediaUrl } from "@/lib/media";
 
 export function EventCard({ event }: { event: Event }) {
   return (
@@ -11,7 +12,7 @@ export function EventCard({ event }: { event: Event }) {
       <div className="relative aspect-[2/1] bg-gray-100">
         {event.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={event.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img src={mediaUrl(event.imageUrl)} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <div className="absolute inset-0 grid place-items-center">
             <ImageIcon size={20} className="text-icon-muted" />

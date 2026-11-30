@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Users } from "lucide-react";
 import type { Club } from "@/lib/types/clubs";
+import { mediaUrl } from "@/lib/media";
 
 /** Up to two initials from the club name, ignoring a trailing "Club". */
 function clubInitials(name: string): string {
@@ -20,7 +21,7 @@ export function ClubCard({ club }: { club: Club }) {
           {club.logoUrl ? (
             // Backend stores arbitrary URL references; using img avoids Next remote domain config.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={club.logoUrl} alt="" className="h-full w-full object-cover" />
+            <img src={mediaUrl(club.logoUrl)} alt="" className="h-full w-full object-cover" />
           ) : (
             <span aria-hidden className="text-h3 font-semibold text-brand-700">
               {clubInitials(club.clubName)}

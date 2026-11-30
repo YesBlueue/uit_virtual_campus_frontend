@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/auth/supabase";
+import { canonicalSupabaseUrl } from "@/lib/media";
 
 /** Public Supabase Storage bucket for club logos, event images and gallery photos. */
 const BUCKET = "campus-images";
@@ -34,5 +35,6 @@ export async function uploadImage(file: File): Promise<string> {
   });
   if (error) throw new Error(`Upload failed: ${error.message}`);
 
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  // Save the real Supabase address; pages show it through the proxy via mediaUrl().
+  return canonicalSupabaseUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
 }

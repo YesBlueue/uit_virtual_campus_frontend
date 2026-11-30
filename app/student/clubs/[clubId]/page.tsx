@@ -27,6 +27,7 @@ import {
   membershipLabel,
 } from "@/lib/clubs";
 import type { Club, ClubGalleryItem, ClubMember, MyClub } from "@/lib/types/clubs";
+import { mediaUrl } from "@/lib/media";
 
 type MemberRow = Record<string, unknown> & {
   id: number;
@@ -233,7 +234,7 @@ export default function ClubProfilePage() {
                 {gallery.map((item) => (
                   <figure key={item.galleryId} className="overflow-hidden rounded-control border border-(--border-default)">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.imageUrl} alt={item.caption ?? ""} className="aspect-video w-full object-cover" />
+                    <img src={mediaUrl(item.imageUrl)} alt={item.caption ?? ""} className="aspect-video w-full object-cover" />
                     {item.caption && <figcaption className="p-2 text-small text-muted">{item.caption}</figcaption>}
                   </figure>
                 ))}
@@ -264,7 +265,7 @@ export default function ClubProfilePage() {
               <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-(--border-default) bg-gray-100">
                 {club.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={club.logoUrl} alt="" className="h-full w-full object-cover" />
+                  <img src={mediaUrl(club.logoUrl)} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <ImageIcon size={18} className="text-icon-muted" />
                 )}

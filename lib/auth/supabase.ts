@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_PROXY_PATH } from "@/lib/media";
 
 let browserClient: SupabaseClient | null = null;
 
@@ -25,8 +26,14 @@ const fetchWithAuthTimeout: typeof fetch = (input, init) => {
 export function getSupabaseClient(): SupabaseClient {
   if (browserClient) return browserClient;
 
+  const supabaseUrl = requiredPublicEnv("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL);
+  // Talk to Supabase through this site's /supabase proxy (next.config.ts): some
+  // mobile networks block supabase.co, but they can always reach this site.
+  const proxiedUrl =
+    typeof window === "undefined" ? supabaseUrl : `${window.location.origin}${SUPABASE_PROXY_PATH}`;
+
   browserClient = createClient(
-    requiredPublicEnv("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL),
+    proxiedUrl,
     requiredPublicEnv(
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
@@ -36,6 +43,9 @@ export function getSupabaseClient(): SupabaseClient {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        // Same key as before the proxy (it's normally derived from the URL), so
+        // people who are already signed in stay signed in.
+        storageKey: `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`,
       },
       global: { fetch: fetchWithAuthTimeout },
     },

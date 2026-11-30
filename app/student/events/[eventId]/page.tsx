@@ -12,6 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { mediaUrl } from "@/lib/media";
 
 export default function EventDetailPage() {
   const params = useParams<{ eventId: string }>();
@@ -106,7 +107,7 @@ export default function EventDetailPage() {
           <div className="grid aspect-video place-items-center bg-gray-100">
             {event.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={event.imageUrl} alt="" className="h-full w-full object-cover" />
+              <img src={mediaUrl(event.imageUrl)} alt="" className="h-full w-full object-cover" />
             ) : (
               <ImageIcon size={24} className="text-icon-muted" />
             )}
