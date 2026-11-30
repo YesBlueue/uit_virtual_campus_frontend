@@ -57,6 +57,8 @@ export default function LoginPage() {
         setError("Your session could not be verified. Please sign in again.");
       } else if (err instanceof AuthFlowError && err.code === "INVALID_CREDENTIALS") {
         setError("Invalid email or password.");
+      } else if (err instanceof AuthFlowError && err.code === "NETWORK_OR_SERVER") {
+        setError("We couldn't reach the sign-in service. Check your internet connection (try Wi-Fi or mobile data instead) and sign in again.");
       } else {
         setError("We could not sign you in. Please try again.");
       }

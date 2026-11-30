@@ -11,6 +11,17 @@ function requiredPublicEnv(name: string, value: string | undefined): string {
   return value;
 }
 
+/**
+ * Sign-in and token requests give up after 30 s, so a connection that silently
+ * stalls (patchy mobile data) shows an error instead of a spinner that never ends.
+ * Storage uploads are left alone: big photos can legitimately take longer.
+ */
+const fetchWithAuthTimeout: typeof fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (!url.includes("/auth/v1/") || init?.signal) return fetch(input, init);
+  return fetch(input, { ...init, signal: AbortSignal.timeout(30_000) });
+};
+
 export function getSupabaseClient(): SupabaseClient {
   if (browserClient) return browserClient;
 
@@ -26,6 +37,7 @@ export function getSupabaseClient(): SupabaseClient {
         persistSession: true,
         detectSessionInUrl: true,
       },
+      global: { fetch: fetchWithAuthTimeout },
     },
   );
 

@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Session } from "@supabase/supabase-js";
+import { isAuthApiError, type Session } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -237,6 +237,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: normalizedEmail,
         password,
       });
+      // Only a real 4xx answer from Supabase means wrong credentials. A network
+      // failure or timeout (common on patchy mobile data) is reported separately.
+      if (error && !(isAuthApiError(error) && error.status >= 400 && error.status < 500)) {
+        throw new AuthFlowError("NETWORK_OR_SERVER", "We could not reach the sign-in service. Please try again.");
+      }
       if (error || !data.session) {
         throw new AuthFlowError("INVALID_CREDENTIALS", "Invalid email or password.");
       }
