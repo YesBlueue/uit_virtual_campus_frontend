@@ -46,6 +46,10 @@ const STEP_LABELS: Record<Step, string> = {
   review: "Review",
 };
 
+function normalizeStudentNumber(studentNumber: string): string {
+  return studentNumber.trim().toUpperCase();
+}
+
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
@@ -71,7 +75,13 @@ function validateAcademic(form: Form, groups: AcademicGroup[]): Errors {
   const year = Number(form.year);
   const group = selectedAcademicGroup(form, groups);
 
-  if (!form.studentNumber.trim()) errors.studentNumber = "Enter your student number.";
+  const studentNumber = normalizeStudentNumber(form.studentNumber);
+
+  if (!studentNumber) {
+    errors.studentNumber = "Enter your student number.";
+  } else if (!/^TNT-\d{4}$/.test(studentNumber)) {
+    errors.studentNumber = "Student number must start with TNT- followed by 4 digits (e.g., TNT-2026).";
+  }
   if (!form.year) errors.year = "Choose your academic year.";
   if (!form.academicGroupId) errors.academicGroupId = "Choose your academic group.";
 
@@ -300,7 +310,7 @@ export default function SignUpPage() {
       try {
         const currentUser = await completeProfile({
           fullName: formC.fullName.trim(),
-          studentNumber: form.studentNumber.trim(),
+          studentNumber: normalizeStudentNumber(form.studentNumber),
           academicGroupId: Number(form.academicGroupId),
           phone: form.phone || null,
           electiveCourseOfferingId: form.selectedElectiveCourseOfferingId,
@@ -322,7 +332,7 @@ export default function SignUpPage() {
         email: normalizeEmail(form.email),
         password: form.password,
         fullName: form.fullName,
-        studentNumber: form.studentNumber,
+        studentNumber: normalizeStudentNumber(form.studentNumber),
         academicGroupId: Number(form.academicGroupId),
         phone: form.phone || null,
         electiveCourseOfferingId: form.selectedElectiveCourseOfferingId,
@@ -478,7 +488,7 @@ export default function SignUpPage() {
             <Field label="Student number" required htmlFor="su-student-number" error={errors.studentNumber}>
               <Input
                 id="su-student-number"
-                placeholder="UIT-2022-0431"
+                placeholder="TNT-2026"
                 aria-invalid={!!errors.studentNumber}
                 value={form.studentNumber}
                 onChange={(e) => set("studentNumber")(e.target.value)}
@@ -636,7 +646,7 @@ export default function SignUpPage() {
             <ReviewBlock
               title="Academic"
               rows={[
-                ["Student number", form.studentNumber],
+                ["Student number", normalizeStudentNumber(form.studentNumber)],
                 ["Academic group", formatAcademicGroup(group)],
               ]}
             />
