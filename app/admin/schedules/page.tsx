@@ -9,6 +9,7 @@ import {
   deleteSchedule,
   getCourseOfferings,
   getSchedules,
+  createSubject,
   getSemesters,
   getSubjects,
   updateSchedule,
@@ -92,7 +93,12 @@ export default function SchedulesPage() {
   const [gridVersion, setGridVersion] = useState(0);
   // A photo import pre-fills the grid as unsaved changes (remounted via gridVersion).
   const [imported, setImported] = useState<Grid | null>(null);
-  const [importReport, setImportReport] = useState<string[] | null>(null);
+  const [importReport, setImportReport] = useState<{
+    lines: string[];
+    missingSubjects: string[];
+    result: TimetableImportResult;
+  } | null>(null);
+  const [addingSubjects, setAddingSubjects] = useState(false);
 
   const selectedFilters = {
     semesterId: filters.semesterId ? Number(filters.semesterId) : undefined,
@@ -186,21 +192,58 @@ export default function SchedulesPage() {
   const gridSemester = semesters.find((item) => item.semesterId === Number(filters.semesterId));
   const gridGroup = academicGroups.find((item) => item.groupId === Number(filters.academicGroupId));
 
-  const applyPhotoImport = (result: TimetableImportResult) => {
+  const applyPhotoImport = (result: TimetableImportResult, subjectList: Subject[] = subjects) => {
     if (!gridGroup || !semesterSchedules) return;
     const existing = gridFromSchedules(semesterSchedules.filter((s) => s.academicGroup.groupId === gridGroup.groupId)).grid;
-    const { grid, skipped } = importToGrid(result, subjects, rooms, existing);
+    const { grid, skipped, missingSubjects } = importToGrid(result, subjectList, rooms, existing);
     const found = Object.keys(grid).length;
+    const missing = missingSubjects.length;
     setImported(grid);
     setGridVersion((v) => v + 1);
-    setImportReport([
-      found
-        ? `Read ${found} class${found === 1 ? "" : "es"}${result.groupLabel ? ` from the timetable for "${result.groupLabel}"` : ""}. They're in the grid as unsaved changes; anything amber needs a check. Nothing is saved until you click Save timetable.`
-        : "No classes could be placed in the grid from that file.",
-      ...(result.groupLabel ? [`Make sure "${result.groupLabel}" is ${formatAcademicGroup(gridGroup)}.`] : []),
-      ...result.warnings,
-      ...skipped,
-    ]);
+    setImportReport({
+      result,
+      missingSubjects,
+      lines: [
+        found
+          ? `Read ${found} class${found === 1 ? "" : "es"}${result.groupLabel ? ` from the timetable for "${result.groupLabel}"` : ""}. They're in the grid as unsaved changes; anything amber needs a check. Nothing is saved until you click Save timetable.`
+          : "No classes could be placed in the grid from that file.",
+        ...(result.groupLabel ? [`Make sure "${result.groupLabel}" is ${formatAcademicGroup(gridGroup)}.`] : []),
+        ...(missing
+          ? [
+              `${missing} subject${missing === 1 ? " isn't" : "s aren't"} in the subject list yet, so ${missing === 1 ? "its" : "their"} classes were left out: ${missingSubjects.join(", ")}.`,
+            ]
+          : []),
+        // The reader's own note about unknown codes is covered by the line above.
+        ...result.warnings.filter((w) => !(missing && /subject (list|codes?)/i.test(w))),
+        ...skipped,
+      ],
+    });
+  };
+
+  /** Creates the subjects the photo used but the list lacks, then re-places the photo's classes. */
+  const addMissingSubjects = async () => {
+    if (!importReport) return;
+    setAddingSubjects(true);
+    try {
+      for (const code of importReport.missingSubjects) {
+        try {
+          await createSubject({ subjectCode: code, subjectName: code });
+        } catch (err) {
+          // Already added (e.g. by someone else meanwhile): fine, it'll match below.
+          if (!(err instanceof ApiError && err.status === 409)) throw err;
+        }
+      }
+      const fresh = await getSubjects();
+      setSubjects(fresh);
+      applyPhotoImport(importReport.result, fresh);
+    } catch (err) {
+      setNotice({
+        tone: "error",
+        text: err instanceof ApiError && err.message ? `Couldn't add the subjects: ${err.message}` : "Couldn't add the subjects. Try again.",
+      });
+    } finally {
+      setAddingSubjects(false);
+    }
   };
 
   const afterGridSave = (message: string) => {
@@ -450,10 +493,22 @@ export default function SchedulesPage() {
         <div className="mb-4">
           <Alert tone="info" title="Timetable photo read" onDismiss={() => setImportReport(null)}>
             <ul className="list-disc pl-4">
-              {importReport.map((line, i) => (
+              {importReport.lines.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
             </ul>
+            {importReport.missingSubjects.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button size="sm" iconLeft={<Plus size={14} />} onClick={addMissingSubjects} disabled={addingSubjects}>
+                  {addingSubjects
+                    ? "Adding subjects…"
+                    : `Add ${importReport.missingSubjects.length} subject${importReport.missingSubjects.length === 1 ? "" : "s"} and place their classes`}
+                </Button>
+                <span className="text-small text-muted">
+                  Named by their code for now. This re-applies the photo, replacing grid edits made since.
+                </span>
+              </div>
+            )}
           </Alert>
         </div>
       )}

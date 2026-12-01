@@ -8,6 +8,15 @@ import type { Subject, TimetableImportResult } from "@/lib/types/timetable";
 const normalize = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /**
+ * A subject code as written on a timetable, without session-type suffixes:
+ * "BIS-9322(L)", "BIS -9322(TDA)" and "BIS-9322" are all "BIS-9322".
+ */
+export function cleanSubjectCode(value: string): string {
+  return value.replace(/\([^)]*\)/g, "").replace(/\s+/g, "").toUpperCase();
+}
+const subjectKey = (value: string) => normalize(cleanSubjectCode(value));
+
+/**
  * Turns what the photo reader found into grid cells for review. Every cell it
  * had to guess at (or couldn't match exactly) gets a `note`, so it shows in
  * amber. Classes that can't be placed at all are listed in `skipped`.
@@ -17,12 +26,14 @@ export function importToGrid(
   subjects: Subject[],
   rooms: Room[],
   existing: Grid,
-): { grid: Grid; skipped: string[] } {
-  const subjectByCode = new Map(subjects.map((s) => [normalize(s.subjectCode), s]));
+): { grid: Grid; skipped: string[]; missingSubjects: string[] } {
+  const subjectByCode = new Map(subjects.map((s) => [subjectKey(s.subjectCode), s]));
   const roomByNumber = new Map(rooms.map((r) => [normalize(r.roomNumber), r]));
   const periodIds = new Set<string>(UIT_PERIODS.map((p) => p.id));
   const grid: Grid = {};
   const skipped: string[] = [];
+  // Subjects the photo uses that aren't in the subject list (cleaned codes, in order seen).
+  const missing = new Map<string, string>();
   // Rooms seen per subject, to fill in a room the photo didn't show.
   const roomForSubject = new Map<number, number>();
 
@@ -34,9 +45,14 @@ export function importToGrid(
       skipped.push(`"${c.rawText || c.subjectCode}": couldn't tell which day or period it's in.`);
       continue;
     }
-    const subject = subjectByCode.get(normalize(c.subjectCode));
+    const subject = subjectByCode.get(subjectKey(c.subjectCode));
     if (!subject) {
-      skipped.push(`${where(c.dayOfWeek, c.period)}: subject "${c.subjectCode || c.rawText}" isn't in the subject list. Add it, then set this slot by hand.`);
+      const code = cleanSubjectCode(c.subjectCode || "");
+      if (code) {
+        if (!missing.has(subjectKey(code))) missing.set(subjectKey(code), code);
+      } else {
+        skipped.push(`${where(c.dayOfWeek, c.period)}: couldn't read the subject ("${c.rawText}"). Set this slot by hand.`);
+      }
       continue;
     }
     const room = c.roomNumber ? roomByNumber.get(normalize(c.roomNumber)) : undefined;
@@ -69,5 +85,5 @@ export function importToGrid(
       : { ...cell, roomId: NO_ROOM, note: `${cell.note ?? ""} Pick a room.`.trim() };
   }
 
-  return { grid, skipped };
+  return { grid, skipped, missingSubjects: [...missing.values()] };
 }

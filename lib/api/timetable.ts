@@ -34,6 +34,11 @@ export function getSubjects(): Promise<Subject[]> {
   return apiFetch<Subject[]>("/api/subjects", { method: "GET" });
 }
 
+/** Admin only. Fails with 409 if the code already exists. */
+export function createSubject(request: { subjectCode: string; subjectName: string; description?: string | null }): Promise<Subject> {
+  return apiFetch<Subject>("/api/admin/subjects", { method: "POST", body: { ...request } });
+}
+
 export function getSchedules(filters: ScheduleFilters = {}): Promise<Schedule[]> {
   return apiFetch<Schedule[]>(`/api/schedules${scheduleQuery(filters)}`, { method: "GET" });
 }
