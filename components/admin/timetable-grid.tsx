@@ -287,22 +287,20 @@ export function TimetableGrid({
 
       <div className="overflow-x-auto">
         <div
-          className="grid min-w-[640px] gap-1.5"
-          style={{ gridTemplateColumns: `72px repeat(${days.length}, minmax(0, 1fr))` }}
+          className="grid min-w-[760px] gap-1.5"
+          style={{ gridTemplateColumns: `88px repeat(${UIT_PERIODS.length}, minmax(0, 1fr))` }}
         >
           <div />
-          {days.map((d) => (
-            <div key={d} className="pb-1 text-center text-small font-medium text-muted">
-              {isoWeekdayName(d)}
+          {UIT_PERIODS.map((period) => (
+            <div key={period.id} className="flex flex-col items-center pb-1 text-small text-muted">
+              <span className="font-medium text-heading">P{period.id}</span>
+              <span>{period.startTime}</span>
             </div>
           ))}
-          {UIT_PERIODS.map((period) => (
-            <PeriodRow key={period.id}>
-              <div className="flex flex-col justify-center text-small text-muted">
-                <span className="font-medium text-heading">P{period.id}</span>
-                <span>{period.startTime}</span>
-              </div>
-              {days.map((day) => {
+          {days.map((day) => (
+            <GridRow key={day}>
+              <div className="flex items-center text-small font-medium text-heading">{isoWeekdayName(day)}</div>
+              {UIT_PERIODS.map((period) => {
                 const key = cellKey(day, period.id);
                 const cell = grid[key];
                 if (!cell) {
@@ -349,7 +347,7 @@ export function TimetableGrid({
                   </button>
                 );
               })}
-            </PeriodRow>
+            </GridRow>
           ))}
         </div>
       </div>
@@ -418,7 +416,7 @@ export function GridPanel({
   );
 }
 
-function PeriodRow({ children }: { children: React.ReactNode }) {
+function GridRow({ children }: { children: React.ReactNode }) {
   return <div className="contents">{children}</div>;
 }
 
