@@ -17,6 +17,14 @@ export function cleanSubjectCode(value: string): string {
 const subjectKey = (value: string) => normalize(cleanSubjectCode(value));
 
 /**
+ * The room number inside however a timetable writes it:
+ * "Room (321)", "Rm 321", "R-321" and "321" are all "321".
+ */
+export function roomCode(value: string): string {
+  return value.replace(/\b(room|rm|r)\b\.?/gi, " ").replace(/[()[\]]/g, " ").trim();
+}
+
+/**
  * Turns what the photo reader found into grid cells for review. Every cell it
  * had to guess at (or couldn't match exactly) gets a `note`, so it shows in
  * amber. Classes that can't be placed at all are listed in `skipped`.
@@ -29,6 +37,9 @@ export function importToGrid(
 ): { grid: Grid; skipped: string[]; missingSubjects: string[] } {
   const subjectByCode = new Map(subjects.map((s) => [subjectKey(s.subjectCode), s]));
   const roomByNumber = new Map(rooms.map((r) => [normalize(r.roomNumber), r]));
+  const roomByName = new Map(rooms.filter((r) => r.roomName).map((r) => [normalize(r.roomName!), r]));
+  const findRoom = (raw: string) =>
+    roomByNumber.get(normalize(roomCode(raw))) ?? roomByNumber.get(normalize(raw)) ?? roomByName.get(normalize(raw));
   const periodIds = new Set<string>(UIT_PERIODS.map((p) => p.id));
   const grid: Grid = {};
   const skipped: string[] = [];
@@ -55,7 +66,7 @@ export function importToGrid(
       }
       continue;
     }
-    const room = c.roomNumber ? roomByNumber.get(normalize(c.roomNumber)) : undefined;
+    const room = c.roomNumber ? findRoom(c.roomNumber) : undefined;
     const notes: string[] = [];
     if (c.uncertain) notes.push(c.note || "The reader wasn't sure about this class.");
     if (c.roomNumber && !room) notes.push(`Room "${c.roomNumber}" isn't a known room.`);
