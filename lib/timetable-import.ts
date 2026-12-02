@@ -1,6 +1,6 @@
 import { cellKey, NO_ROOM, type Grid } from "@/lib/timetable-grid";
 import { isoWeekdayName } from "@/lib/timetable";
-import { UIT_PERIODS } from "@/lib/time";
+import { periodIdTimeRange, UIT_PERIODS } from "@/lib/time";
 import type { Room } from "@/lib/types/campus";
 import type { Subject, TimetableImportResult } from "@/lib/types/timetable";
 
@@ -48,7 +48,7 @@ export function importToGrid(
   // Rooms seen per subject, to fill in a room the photo didn't show.
   const roomForSubject = new Map<number, number>();
 
-  const where = (day: number, period: number) => `${isoWeekdayName(day)} period ${period}`;
+  const where = (day: number, period: number) => `${isoWeekdayName(day)} ${periodIdTimeRange(String(period))}`;
 
   for (const c of result.classes) {
     const periodId = String(c.period);

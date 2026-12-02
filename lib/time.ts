@@ -10,6 +10,21 @@ export const UIT_PERIODS = [
   { id: "6", label: "Period 6", startTime: "15:00", endTime: "16:00" },
 ] as const;
 
+/** "8:30 - 9:30" or "12:40 - 1:40": 12-hour, no AM/PM. */
+export function periodTimeRange(period: { startTime: string; endTime: string }): string {
+  const short = (value: string) => {
+    const [hour, minute] = value.split(":");
+    return `${Number(hour) % 12 || 12}:${minute}`;
+  };
+  return `${short(period.startTime)} - ${short(period.endTime)}`;
+}
+
+/** Same, from a period id. Falls back to the id if it isn't an official period. */
+export function periodIdTimeRange(periodId: string): string {
+  const period = UIT_PERIODS.find((p) => p.id === periodId);
+  return period ? periodTimeRange(period) : `period ${periodId}`;
+}
+
 export function formatLocalTime(value: string): string {
   const [hour = "00", minute = "00"] = value.split(":");
   return `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;

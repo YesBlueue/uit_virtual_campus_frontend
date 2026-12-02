@@ -11,7 +11,7 @@ import { createCourseOffering, createSchedule, deleteSchedule, updateSchedule } 
 import { ApiError } from "@/lib/api/client";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import { formatScheduleRange, isoWeekdayName } from "@/lib/timetable";
-import { UIT_PERIODS } from "@/lib/time";
+import { periodIdTimeRange, periodTimeRange, UIT_PERIODS } from "@/lib/time";
 import {
   cellKey,
   changeCount,
@@ -149,7 +149,7 @@ export function TimetableGrid({
       setProblems(
         roomless.map((k) => {
           const { day, periodId } = parseCellKey(k);
-          return `${isoWeekdayName(day)} period ${periodId}: pick a room before saving.`;
+          return `${isoWeekdayName(day)} ${periodIdTimeRange(periodId)}: pick a room before saving.`;
         }),
       );
       return;
@@ -176,7 +176,7 @@ export function TimetableGrid({
     };
     const label = (key: string) => {
       const { day, periodId } = parseCellKey(key);
-      return `${isoWeekdayName(day)} period ${periodId}`;
+      return `${isoWeekdayName(day)} ${periodIdTimeRange(periodId)}`;
     };
 
     // Deletes first so a moved/replaced class doesn't clash with its old self.
@@ -292,9 +292,8 @@ export function TimetableGrid({
         >
           <div />
           {UIT_PERIODS.map((period) => (
-            <div key={period.id} className="flex flex-col items-center pb-1 text-small text-muted">
-              <span className="font-medium text-heading">P{period.id}</span>
-              <span>{period.startTime}</span>
+            <div key={period.id} className="pb-1 text-center text-small font-medium whitespace-nowrap text-heading">
+              {periodTimeRange(period)}
             </div>
           ))}
           {days.map((day) => (
@@ -309,7 +308,7 @@ export function TimetableGrid({
                       key={key}
                       type="button"
                       onClick={() => setEditing(key)}
-                      aria-label={`Add class on ${isoWeekdayName(day)} period ${period.id}`}
+                      aria-label={`Add class on ${isoWeekdayName(day)}, ${periodTimeRange(period)}`}
                       className="grid min-h-14 place-items-center rounded-control border border-dashed border-gray-200 text-icon-muted hover:border-brand-300 hover:bg-brand-50 hover:text-brand-500"
                     >
                       <Plus size={15} />
@@ -444,7 +443,6 @@ function CellEditor({
   onClose: () => void;
 }) {
   const { day, periodId } = parseCellKey(cellKeyValue);
-  const period = periodById(periodId)!;
   const nextPeriod = UIT_PERIODS[UIT_PERIODS.findIndex((p) => p.id === periodId) + 1];
   const nextKey = nextPeriod ? cellKey(day, nextPeriod.id) : null;
   const [subjectId, setSubjectId] = useState<number | null>(cell?.subjectId ?? null);
@@ -495,8 +493,7 @@ function CellEditor({
   return (
     <Modal
       open
-      title={`${isoWeekdayName(day)} · Period ${periodId}`}
-      description={`${period.startTime}–${period.endTime}`}
+      title={`${isoWeekdayName(day)} · ${periodIdTimeRange(periodId)}`}
       onClose={onClose}
       footer={
         <>
@@ -529,7 +526,7 @@ function CellEditor({
         {!cell && nextKey && !grid[nextKey] && (
           <label className="flex items-center gap-2 text-body text-ink">
             <input type="checkbox" checked={alsoNext} onChange={(e) => setAlsoNext(e.target.checked)} />
-            Double period (also add Period {nextPeriod!.id}, {nextPeriod!.startTime})
+            Double period (also add {periodIdTimeRange(nextPeriod!.id)})
           </label>
         )}
         {roomId && roomClash(semesterSchedules, groupId, day, periodId, roomId) && (
