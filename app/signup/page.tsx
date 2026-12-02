@@ -65,6 +65,7 @@ function validateAccount(form: Form): Errors {
 
   if (!form.fullName.trim()) errors.fullName = "Enter your full name.";
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = "Enter a valid email address.";
+  else if (!email.endsWith("@uit.edu.mm")) errors.email = "Use your UIT email, ending in @uit.edu.mm.";
   if (form.password.length < 8) errors.password = "Use at least 8 characters.";
   if (form.confirmPassword !== form.password) errors.confirmPassword = "Passwords do not match.";
 
