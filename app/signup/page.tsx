@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, Loader2, MailCheck } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
+import { VerifyCode } from "@/components/auth/verify-code";
 import { Logo } from "@/components/shell/logo";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -142,7 +143,8 @@ export default function SignUpPage() {
   const [electiveLoadError, setElectiveLoadError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  // Set once the account exists: show the "enter the code" step for this email.
+  const [verifyingEmail, setVerifyingEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const electiveRequestId = useRef(0);
   // When finishing a profile, start from the name the account already has until it's edited.
@@ -338,13 +340,13 @@ export default function SignUpPage() {
         electiveCourseOfferingId: form.selectedElectiveCourseOfferingId,
       });
       if (result.status === "confirmation_required") {
-        setDone(true);
+        setVerifyingEmail(normalizeEmail(form.email));
       } else {
         router.replace(getPostLoginPath(result.user));
       }
     } catch (error) {
       if (error instanceof AuthFlowError && error.code === "SIGNUP_FAILED") {
-        setSubmitError("We could not create your account. Please check your details and try again.");
+        setSubmitError(error.message);
       } else if (error instanceof Error && error.message) {
         setSubmitError(error.message);
       } else {
@@ -355,23 +357,32 @@ export default function SignUpPage() {
     }
   };
 
-  if (done) {
+  if (verifyingEmail) {
     return (
       <Shell>
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="grid size-12 place-items-center rounded-full bg-success-bg text-success">
-            <MailCheck size={22} />
-          </div>
-          <div>
-            <h1 className="text-h2 font-semibold text-heading">Account created</h1>
-            <p className="mt-2 text-body text-muted">
-              Check your email to confirm your account, then sign in to complete registration.
-            </p>
-          </div>
-          <Link href="/login" className={buttonClasses({ size: "lg", fullWidth: true })}>
-            Back to sign in
+        <VerifyCode
+          email={verifyingEmail}
+          codeSent
+          onVerified={(verified) => {
+            if (verified && !needsStudentProfile(verified)) {
+              router.replace(getPostLoginPath(verified));
+            } else {
+              setVerifyingEmail(null);
+              setStep("academic");
+              setSubmitError("Your email is verified, but we could not save your student details. Please check them and try again.");
+            }
+          }}
+          onBack={() => {
+            setVerifyingEmail(null);
+            setStep("account");
+          }}
+        />
+        <p className="mt-5 text-center text-small text-muted">
+          No code? You may already have an account.{" "}
+          <Link href="/login" className="font-medium text-brand-500 hover:underline">
+            Sign in
           </Link>
-        </div>
+        </p>
       </Shell>
     );
   }

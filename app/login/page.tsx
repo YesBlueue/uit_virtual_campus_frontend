@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
+import { VerifyCode } from "@/components/auth/verify-code";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -19,6 +20,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Right password, but the email was never verified: ask for a code instead.
+  const [verifyingEmail, setVerifyingEmail] = useState<string | null>(null);
   const busy = submitting || loading;
   // The free-tier backend sleeps when idle and can take up to a minute to wake,
   // so explain a long wait instead of leaving a silently greyed-out button.
@@ -53,6 +56,8 @@ export default function LoginPage() {
       if (err instanceof AuthFlowError && err.code === "CAMPUS_PROFILE_MISSING") {
         router.replace("/signup");
         return;
+      } else if (err instanceof AuthFlowError && err.code === "EMAIL_NOT_CONFIRMED") {
+        setVerifyingEmail(email);
       } else if (err instanceof AuthFlowError && err.code === "SESSION_FAILED") {
         setError("Your session could not be verified. Please sign in again.");
       } else if (err instanceof AuthFlowError && err.code === "INVALID_CREDENTIALS") {
@@ -66,6 +71,22 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   };
+
+  if (verifyingEmail) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+        <div className="flex w-[400px] max-w-full flex-col gap-5 rounded-card border border-(--border-default) bg-gray-0 p-8">
+          <Logo className="mb-1" />
+          <VerifyCode
+            email={verifyingEmail}
+            codeSent={false}
+            onVerified={(verified) => router.replace(verified ? getPostLoginPath(verified) : "/signup")}
+            onBack={() => setVerifyingEmail(null)}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">

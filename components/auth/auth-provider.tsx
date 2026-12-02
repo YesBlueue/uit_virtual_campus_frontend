@@ -40,6 +40,9 @@ type AuthContextValue = {
   hasRole: (role: AppRole) => boolean;
   login: (email: string, password: string) => Promise<CurrentUser>;
   signup: (input: SignupInput) => Promise<SignupResult>;
+  /** Null means the email is verified but the student details still need filling in. */
+  verifyEmailCode: (email: string, code: string) => Promise<CurrentUser | null>;
+  resendEmailCode: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshCurrentUser: () => Promise<CurrentUser | null>;
   /** Signed in, but the backend has no campus profile for this account yet. */
@@ -53,6 +56,7 @@ const PENDING_STUDENT_ONBOARDING_KEY = "uit.pendingStudentOnboarding";
 
 export type AuthFlowErrorCode =
   | "INVALID_CREDENTIALS"
+  | "EMAIL_NOT_CONFIRMED"
   | "CAMPUS_PROFILE_MISSING"
   | "SESSION_FAILED"
   | "NETWORK_OR_SERVER"
@@ -97,6 +101,29 @@ function toAuthFlowError(error: unknown): AuthFlowError {
     return new AuthFlowError("NETWORK_OR_SERVER", "We could not reach the campus server. Please try again.");
   }
   return new AuthFlowError("NETWORK_OR_SERVER", "We could not complete the request. Please try again.");
+}
+
+/** Plain-language messages for Supabase's email and code errors. */
+function emailErrorMessage(error: { code?: string }, fallback: string): string {
+  switch (error.code) {
+    case "otp_expired":
+      return "That code is wrong or has expired. Check it, or ask for a new one.";
+    case "over_email_send_rate_limit":
+      return "Too many emails were sent just now. Wait a little, then try again.";
+    case "over_request_rate_limit":
+      return "Too many tries. Wait a few minutes, then try again.";
+    case "email_address_not_authorized":
+      return "We can't send email to that address right now. Please contact the campus admin.";
+    case "email_address_invalid":
+      return "That email address doesn't look right.";
+    case "weak_password":
+      return "That password is too weak. Please choose a stronger one.";
+    case "user_already_exists":
+    case "email_exists":
+      return "That email already has an account. Try signing in instead.";
+    default:
+      return fallback;
+  }
 }
 
 function normalizeEmail(email: string): string {
@@ -242,6 +269,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error && !(isAuthApiError(error) && error.status >= 400 && error.status < 500)) {
         throw new AuthFlowError("NETWORK_OR_SERVER", "We could not reach the sign-in service. Please try again.");
       }
+      if (error?.code === "email_not_confirmed") {
+        throw new AuthFlowError("EMAIL_NOT_CONFIRMED", "Verify your email to finish signing in.");
+      }
       if (error || !data.session) {
         throw new AuthFlowError("INVALID_CREDENTIALS", "Invalid email or password.");
       }
@@ -280,7 +310,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setBootstrapError(genericProfileError(error));
         if (error.status !== 404) await getSupabaseClient().auth.signOut();
       }
-      if (error instanceof AuthFlowError && error.code !== "INVALID_CREDENTIALS") {
+      if (error instanceof AuthFlowError && error.code !== "INVALID_CREDENTIALS" && error.code !== "EMAIL_NOT_CONFIRMED") {
         await getSupabaseClient().auth.signOut();
       }
       throw toAuthFlowError(error);
@@ -314,7 +344,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (error || !data.user) {
-        throw new AuthFlowError("SIGNUP_FAILED", "We could not create your account. Please try again.");
+        throw new AuthFlowError(
+          "SIGNUP_FAILED",
+          emailErrorMessage(error ?? {}, "We could not create your account. Please check your details and try again."),
+        );
       }
 
       if (!data.session) {
@@ -335,6 +368,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw error instanceof AuthFlowError ? error : toAuthFlowError(error);
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const verifyEmailCode = useCallback(async (email: string, code: string) => {
+    const normalizedEmail = normalizeEmail(email);
+    setLoading(true);
+    setBootstrapError(null);
+    // Verifying fires SIGNED_IN, which looks the profile up before it exists. Count
+    // this as in flight so pages don't act on that until the profile is saved.
+    refreshesInFlight.current += 1;
+    try {
+      const { data, error } = await getSupabaseClient().auth.verifyOtp({
+        email: normalizedEmail,
+        token: code,
+        type: "email",
+      });
+      if (error || !data.session) {
+        throw new AuthFlowError(
+          error && isAuthApiError(error) && error.status < 500 ? "INVALID_CREDENTIALS" : "NETWORK_OR_SERVER",
+          emailErrorMessage(error ?? {}, "We could not check the code. Check your connection and try again."),
+        );
+      }
+      setSession(data.session);
+      const token = data.session.access_token;
+      const pending = readPendingOnboarding(normalizedEmail);
+      if (!pending) return await refreshCurrentUser(token);
+      try {
+        const currentUser = await completeStudentOnboarding(
+          {
+            fullName: pending.fullName,
+            studentNumber: pending.studentNumber,
+            academicGroupId: pending.academicGroupId,
+            phone: pending.phone,
+            electiveCourseOfferingId: pending.electiveCourseOfferingId ?? null,
+          },
+          token,
+        );
+        refreshId.current += 1; // drop any lookup that started before the profile existed
+        setUser(currentUser);
+        setProfileMissing(false);
+        setBootstrapError(null);
+        clearPendingOnboarding();
+        return currentUser;
+      } catch {
+        // The email is verified and they're signed in; the signup page collects the
+        // details again (e.g. the student number is already taken).
+        clearPendingOnboarding();
+        await refreshCurrentUser(token);
+        return null;
+      }
+    } finally {
+      refreshesInFlight.current -= 1;
+      setLoading(false);
+    }
+  }, [refreshCurrentUser]);
+
+  const resendEmailCode = useCallback(async (email: string) => {
+    const { error } = await getSupabaseClient().auth.resend({ type: "signup", email: normalizeEmail(email) });
+    if (error) {
+      throw new AuthFlowError(
+        "NETWORK_OR_SERVER",
+        emailErrorMessage(error, "We could not send the code. Please try again."),
+      );
     }
   }, []);
 
@@ -365,12 +461,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole: (role) => user?.roles.includes(role) ?? false,
       login,
       signup,
+      verifyEmailCode,
+      resendEmailCode,
       logout,
       refreshCurrentUser,
       profileMissing,
       completeProfile,
     }),
-    [bootstrapError, completeProfile, login, loading, logout, profileMissing, refreshCurrentUser, session, signup, user],
+    [bootstrapError, completeProfile, login, loading, logout, profileMissing, refreshCurrentUser, resendEmailCode, session, signup, user, verifyEmailCode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
