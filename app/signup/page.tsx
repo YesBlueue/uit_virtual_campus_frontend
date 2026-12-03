@@ -181,10 +181,7 @@ export default function SignUpPage() {
   const visibleGroups = useMemo(() => {
     const year = Number(form.year);
     if (!year) return [];
-    return groups.filter((group) => {
-      if (group.year !== year) return false;
-      return year <= 2 ? group.groupType === "SECTION" : group.groupType === "MAJOR" || group.groupType === "DEPARTMENT";
-    });
+    return groups.filter((group) => group.year === year && group.groupType === (year <= 2 ? "SECTION" : "MAJOR"));
   }, [form.year, groups]);
 
   const majorGroupsByDepartment = useMemo(() => {
