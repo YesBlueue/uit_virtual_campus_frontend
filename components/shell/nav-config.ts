@@ -2,6 +2,7 @@ import {
   CalendarClock,
   CalendarDays,
   ClipboardCheck,
+  GraduationCap,
   LayoutDashboard,
   Map,
   Shield,
@@ -68,6 +69,7 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     section: "Manage",
     items: [
+      { href: "/admin/students", icon: GraduationCap, label: "Students" },
       { href: "/admin/schedules", icon: CalendarDays, label: "Schedules" },
       { href: "/admin/events", icon: CalendarClock, label: "Events" },
       { href: "/admin/clubs", icon: Shield, label: "Clubs" },
