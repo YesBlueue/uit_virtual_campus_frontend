@@ -17,10 +17,18 @@ const notoMyanmar = Noto_Sans_Myanmar({
   weight: ["400", "500"],
 });
 
+const title = "UIT Virtual Campus";
+const description =
+  "Campus map, timetables, room bookings, clubs and events for the University of Information Technology.";
+
+// The share-preview image is app/opengraph-image.png, added to every page by Next.
+// No og:url on purpose: links shared from either domain should keep their own address.
 export const metadata: Metadata = {
+  metadataBase: new URL("https://uit-virtualcampus.site"),
   title: "Virtual Campus System",
-  description:
-    "Centralized campus platform for the University of Information Technology — campus map, timetables, room reservations, clubs and events.",
+  description,
+  openGraph: { type: "website", siteName: title, title, description },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
