@@ -13,9 +13,11 @@ import {
   Reply,
   Search,
   Send,
+  Smile,
   Trash2,
   X,
 } from "lucide-react";
+import { EmojiPicker } from "./emoji-picker";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -76,6 +78,7 @@ export function StudentMessagesView() {
     y?: number;
   } | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
 
   // New chat modal state
   const [newChatOpen, setNewChatOpen] = useState(false);
@@ -254,6 +257,7 @@ export function StudentMessagesView() {
     setReplyingTo(null);
     setEditingMessage(null);
     setContextMenu(null);
+    setEmojiPickerOpen(false);
     setSendError(null);
     setDraft("");
     setActiveConversationId(conversationId);
@@ -274,6 +278,26 @@ export function StudentMessagesView() {
     if (!editingMessage && activeConversationId !== null && value.trim().length > 0) {
       sendTyping(activeConversationId);
     }
+  };
+
+  const handleInsertEmoji = (emoji: string) => {
+    const input = composerWrapperRef.current?.querySelector("input");
+    const start = input?.selectionStart ?? draft.length;
+    const end = input?.selectionEnd ?? draft.length;
+    const nextValue = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`;
+    if (nextValue.length > MAX_MESSAGE_LENGTH) return;
+    setDraft(nextValue);
+    if (sendError) setSendError(null);
+    if (!editingMessage && activeConversationId !== null && nextValue.trim().length > 0) {
+      sendTyping(activeConversationId);
+    }
+    requestAnimationFrame(() => {
+      const el = composerWrapperRef.current?.querySelector("input");
+      if (!el) return;
+      el.focus();
+      const cursor = start + emoji.length;
+      el.setSelectionRange(cursor, cursor);
+    });
   };
 
   const handleStartReply = (message: ChatMessage) => {
@@ -753,37 +777,65 @@ export function StudentMessagesView() {
 
             <div
               ref={composerWrapperRef}
-              className="flex shrink-0 items-center gap-2 border-t border-(--border-default) bg-gray-0 px-3 py-2.5 md:p-4"
+              className="relative flex shrink-0 items-center gap-2 border-t border-(--border-default) bg-gray-0 px-3 py-2.5 md:p-4"
             >
-              <Input
-                placeholder={
-                  editingMessage
-                    ? "Edit your message"
-                    : activeConversation.type === "SAVED"
-                      ? "Write a note to yourself..."
-                      : "Message"
-                }
-                value={draft}
-                maxLength={MAX_MESSAGE_LENGTH}
-                className="rounded-full px-4 md:rounded-control md:px-3"
-                onChange={(e) => handleDraftChange(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape" && (editingMessage || replyingTo)) {
-                    e.preventDefault();
-                    handleCancelComposerMode();
-                    return;
+              {emojiPickerOpen && (
+                <EmojiPicker
+                  onSelect={handleInsertEmoji}
+                  onClose={() => setEmojiPickerOpen(false)}
+                />
+              )}
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-full border border-(--border-default) bg-gray-0 px-2 focus-within:border-brand-500 md:h-9 md:rounded-control">
+                <button
+                  type="button"
+                  data-emoji-toggle
+                  aria-label="Choose emoji"
+                  title="Emoji"
+                  onClick={() => setEmojiPickerOpen((open) => !open)}
+                  className={cn(
+                    "grid size-7 shrink-0 cursor-pointer place-items-center rounded-full transition-colors",
+                    emojiPickerOpen
+                      ? "bg-brand-50 text-brand-600"
+                      : "text-icon-muted hover:bg-gray-100 hover:text-ink",
+                  )}
+                >
+                  <Smile size={18} />
+                </button>
+                <input
+                  type="text"
+                  placeholder={
+                    editingMessage
+                      ? "Edit your message"
+                      : activeConversation.type === "SAVED"
+                        ? "Write a note to yourself..."
+                        : "Message"
                   }
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void handleSendOrSaveEdit();
-                  }
-                }}
-              />
+                  value={draft}
+                  maxLength={MAX_MESSAGE_LENGTH}
+                  onChange={(e) => handleDraftChange(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && (editingMessage || replyingTo)) {
+                      e.preventDefault();
+                      handleCancelComposerMode();
+                      return;
+                    }
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      setEmojiPickerOpen(false);
+                      void handleSendOrSaveEdit();
+                    }
+                  }}
+                  className="h-full min-w-0 flex-1 bg-transparent pr-2 text-body text-heading outline-none placeholder:text-muted"
+                />
+              </div>
               <button
                 type="button"
                 aria-label={editingMessage ? "Save edit" : "Send message"}
                 disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
-                onClick={() => void handleSendOrSaveEdit()}
+                onClick={() => {
+                  setEmojiPickerOpen(false);
+                  void handleSendOrSaveEdit();
+                }}
                 className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-brand-500 text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 md:hidden"
               >
                 {editingMessage ? <Check size={18} /> : <Send size={18} />}
@@ -792,7 +844,10 @@ export function StudentMessagesView() {
                 className="hidden md:inline-flex"
                 iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
                 disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
-                onClick={() => void handleSendOrSaveEdit()}
+                onClick={() => {
+                  setEmojiPickerOpen(false);
+                  void handleSendOrSaveEdit();
+                }}
               >
                 {editingMessage ? "Save" : "Send"}
               </Button>
@@ -1297,7 +1352,9 @@ function LiveMessageBubble({
             </button>
           )}
 
-          <span>{message.body}</span>
+          <span className={isShortEmojiOnly(message.body) ? "text-[28px] leading-snug" : undefined}>
+            {message.body}
+          </span>
 
           <div
             className={cn(
@@ -1540,7 +1597,18 @@ function resolveSenderLabel(
 
 function buildSnippet(body: string): string {
   const singleLine = body.replace(/\s+/g, " ").trim();
-  return singleLine.length <= 120 ? singleLine : `${singleLine.slice(0, 119)}…`;
+  const chars = Array.from(singleLine);
+  return chars.length <= 120 ? singleLine : `${chars.slice(0, 119).join("")}…`;
+}
+
+function isShortEmojiOnly(body: string): boolean {
+  const trimmed = body.trim();
+  if (!trimmed || trimmed.length > 24) return false;
+  // Match 1 to 3 emoji clusters (including skin tones, variation selectors, ZWJ sequences) with no letters/digits.
+  const withoutSpaces = trimmed.replace(/\s+/g, "");
+  if (!withoutSpaces) return false;
+  const emojiCluster = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*){1,3}$/u;
+  return emojiCluster.test(withoutSpaces);
 }
 
 function formatClockTime(iso: string): string {

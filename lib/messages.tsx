@@ -862,5 +862,6 @@ function mergeMessages(olderOrFresh: ChatMessage[], existing: ChatMessage[]): Ch
 
 function buildPreview(body: string): string {
   const singleLine = body.replace(/\s+/g, " ").trim();
-  return singleLine.length <= 160 ? singleLine : `${singleLine.slice(0, 159)}…`;
+  const chars = Array.from(singleLine);
+  return chars.length <= 160 ? singleLine : `${chars.slice(0, 159).join("")}…`;
 }
