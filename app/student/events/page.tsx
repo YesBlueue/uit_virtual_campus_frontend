@@ -10,14 +10,17 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getClubs } from "@/lib/api/clubs";
-import { getUpcomingEvents } from "@/lib/api/events";
+import { getEvents } from "@/lib/api/events";
 import { eventContextLabel, eventErrorMessage } from "@/lib/events";
 import type { Club } from "@/lib/types/clubs";
 import type { Event } from "@/lib/types/events";
 
+type TimeFilter = "all" | "upcoming" | "past";
+
 export default function EventsPage() {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [timeFilter, setTimeFilter] = useState<TimeFilter>("upcoming");
   const [events, setEvents] = useState<Event[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +29,7 @@ export default function EventsPage() {
   const loadEvents = () => {
     setLoading(true);
     setError(null);
-    getUpcomingEvents()
+    getEvents()
       .then(setEvents)
       .catch((err) => {
         setEvents([]);
@@ -38,7 +41,7 @@ export default function EventsPage() {
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([getUpcomingEvents(), getClubs()])
+    Promise.all([getEvents(), getClubs()])
       .then(([data, clubData]) => {
         if (!mounted) return;
         setEvents(data);
@@ -61,7 +64,12 @@ export default function EventsPage() {
 
   const shown = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return events.filter((event) => {
+    const now = new Date().getTime();
+    const hasEnded = (event: Event) => new Date(event.endDatetime).getTime() < now;
+    const matching = events.filter((event) => {
+      // Upcoming includes events happening right now; past means the event has ended.
+      if (timeFilter === "upcoming" && hasEnded(event)) return false;
+      if (timeFilter === "past" && !hasEnded(event)) return false;
       if (typeFilter === "university" && event.clubId) return false;
       if (typeFilter !== "all" && typeFilter !== "university" && String(event.clubId) !== typeFilter) return false;
       if (!normalized) return true;
@@ -69,14 +77,20 @@ export default function EventsPage() {
         .toLowerCase()
         .includes(normalized);
     });
-  }, [events, query, typeFilter]);
+    // Soonest upcoming first, then past events from the most recent back.
+    return matching.sort((a, b) => {
+      const aEnded = hasEnded(a);
+      if (aEnded !== hasEnded(b)) return aEnded ? 1 : -1;
+      return aEnded ? b.startDatetime.localeCompare(a.startDatetime) : a.startDatetime.localeCompare(b.startDatetime);
+    });
+  }, [events, query, typeFilter, timeFilter]);
 
   return (
     <div>
       <PageHeader
         breadcrumb={["Home", "Events"]}
         title="Campus Events"
-        description="Upcoming includes events that are already in progress."
+        description="Browse campus and club events. Upcoming includes events that are already in progress."
       />
 
       {error && (
@@ -93,7 +107,7 @@ export default function EventsPage() {
       )}
 
       <div className="mb-6">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px_220px]">
           <Field label="Search">
             <Input
               icon={<Search size={16} />}
@@ -101,6 +115,17 @@ export default function EventsPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
+          </Field>
+          <Field label="When">
+            <select
+              className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+              value={timeFilter}
+              onChange={(event) => setTimeFilter(event.target.value as TimeFilter)}
+            >
+              <option value="all">All events</option>
+              <option value="upcoming">Upcoming events</option>
+              <option value="past">Past events</option>
+            </select>
           </Field>
           <Field label="Type">
             <select
@@ -133,7 +158,13 @@ export default function EventsPage() {
       ) : shown.length === 0 ? (
         <Card>
           <p className="text-body text-muted">
-            {events.length === 0 ? "No upcoming events." : "No events match that search."}
+            {query.trim() || typeFilter !== "all"
+              ? "No events match these filters."
+              : timeFilter === "past"
+                ? "No past events."
+                : timeFilter === "upcoming"
+                  ? "No upcoming events."
+                  : "No events yet."}
           </p>
         </Card>
       ) : (
