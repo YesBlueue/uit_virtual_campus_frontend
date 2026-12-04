@@ -19,6 +19,7 @@ import {
   cancelReservation,
   checkRoomAvailability,
   createReservation,
+  getMyReservationQuota,
   getMyReservations,
   getReservation,
 } from "@/lib/api/reservations";
@@ -35,7 +36,7 @@ import {
 import { isReservableRoom } from "@/lib/types/campus";
 import type { Room } from "@/lib/types/campus";
 import { todayMyanmarDateInput } from "@/lib/time";
-import type { Reservation, ReservationStatus, RoomAvailability } from "@/lib/types/reservations";
+import type { Reservation, ReservationQuota, ReservationStatus, RoomAvailability } from "@/lib/types/reservations";
 
 type ReservationTab = "all" | ReservationStatus;
 type AvailabilityState =
@@ -84,6 +85,15 @@ export default function ReservationsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
+  // Null until loaded, or if it fails to load: the backend still enforces the limit either way.
+  const [quota, setQuota] = useState<ReservationQuota | null>(null);
+  const outOfRequests = quota?.remainingToday === 0;
+
+  const refreshQuota = () => {
+    getMyReservationQuota()
+      .then(setQuota)
+      .catch(() => setQuota(null));
+  };
 
   // Classrooms, labs, and the Multipurpose Hall can be booked — offices and
   // other non-teaching spaces aren't. See isReservableRoom for the exact rules.
@@ -111,6 +121,10 @@ export default function ReservationsPage() {
 
   useEffect(() => {
     let mounted = true;
+
+    getMyReservationQuota()
+      .then((data) => mounted && setQuota(data))
+      .catch(() => undefined);
 
     Promise.all([getRooms(), getMyReservations()])
       .then(([roomData, reservationData]) => {
@@ -210,6 +224,7 @@ export default function ReservationsPage() {
     })
       .then((reservation) => {
         setReservations((current) => [reservation, ...current]);
+        refreshQuota();
         setNotice({ tone: "success", text: "Reservation request submitted as pending." });
         setOpen(false);
         setDraft(emptyDraft);
@@ -217,6 +232,7 @@ export default function ReservationsPage() {
       })
       .catch((err) => {
         setAvailability({ state: "error", message: reservationErrorMessage(err) });
+        refreshQuota();
       })
       .finally(() => setSubmitting(false));
   };
@@ -241,6 +257,7 @@ export default function ReservationsPage() {
         setDetail((current) =>
           current?.reservationId === updated.reservationId ? updated : current,
         );
+        refreshQuota();
         setNotice({ tone: "info", text: "Reservation cancelled." });
       })
       .catch((err) => setNotice({ tone: "error", text: reservationErrorMessage(err) }))
@@ -342,6 +359,13 @@ export default function ReservationsPage() {
         <p className="text-small text-secondary">
           Requests are submitted as pending. Approved reservations block room availability for
           other students during the approved time.
+          {quota?.dailyLimit != null && (
+            <>
+              {" "}
+              You can send {quota.dailyLimit} {quota.dailyLimit === 1 ? "request" : "requests"} a day, and
+              cancelled requests don&apos;t count.
+            </>
+          )}
         </p>
       </Card>
 
@@ -354,13 +378,30 @@ export default function ReservationsPage() {
             <Button variant="secondary" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={submitReservation} disabled={submitting || availability.state !== "available"}>
+            <Button
+              onClick={submitReservation}
+              disabled={submitting || outOfRequests || availability.state !== "available"}
+            >
               Submit request
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4 pb-2">
+          {quota?.dailyLimit != null &&
+            quota.remainingToday != null &&
+            (outOfRequests ? (
+              <Alert tone="warning">
+                You&apos;ve used all {quota.dailyLimit} of today&apos;s requests. You can send more tomorrow.
+              </Alert>
+            ) : (
+              <p className="text-small text-secondary">
+                <span className="font-medium text-heading">
+                  {quota.remainingToday} of {quota.dailyLimit}
+                </span>{" "}
+                {quota.dailyLimit === 1 ? "request" : "requests"} left today
+              </p>
+            ))}
           <Field label="Room" required>
             <Select
               options={roomOptions}

@@ -5,6 +5,7 @@ import type {
   AdminReservationFilters,
   Reservation,
   ReservationCreateRequest,
+  ReservationQuota,
   RoomAvailability,
   RoomOccupancy,
 } from "@/lib/types/reservations";
@@ -35,6 +36,10 @@ export function createReservation(request: ReservationCreateRequest): Promise<Re
 
 export function getMyReservations(): Promise<Reservation[]> {
   return apiFetch<Reservation[]>("/api/reservations/me", { method: "GET" });
+}
+
+export function getMyReservationQuota(): Promise<ReservationQuota> {
+  return apiFetch<ReservationQuota>("/api/reservations/me/quota", { method: "GET" });
 }
 
 export function getReservation(reservationId: number): Promise<Reservation> {

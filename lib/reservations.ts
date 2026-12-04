@@ -81,6 +81,10 @@ export function reservationErrorMessage(error: unknown): string {
     if (error.status === 404) return "The room or reservation could not be found.";
     if (error.status === 409) {
       const message = error.message.toLowerCase();
+      // Daily limit and "you already have a booking then": the backend's wording is already written for students.
+      if (message.includes("today's limit") || message.includes("you already have a reservation")) {
+        return error.message;
+      }
       if (message.includes("official schedule") || message.includes("approved reservation")) {
         return "This room is no longer available for that time.";
       }
