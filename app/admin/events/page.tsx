@@ -73,6 +73,7 @@ export default function AdminEventsPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [timeFilter, setTimeFilter] = useState<"all" | "upcoming" | "past">("all");
 
   const loadPageData = () => {
     setLoading(true);
@@ -115,13 +116,18 @@ export default function AdminEventsPage() {
 
   const filteredEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const now = new Date().getTime();
     return events.filter((event) => {
+      // Upcoming includes events happening right now; past means the event has ended.
+      const ended = new Date(event.endDatetime).getTime() < now;
+      if (timeFilter === "upcoming" && ended) return false;
+      if (timeFilter === "past" && !ended) return false;
       if (typeFilter === "university" && event.clubId) return false;
       if (typeFilter !== "all" && typeFilter !== "university" && String(event.clubId) !== typeFilter) return false;
       if (!q) return true;
       return `${event.title} ${event.location ?? ""} ${eventContextLabel(event)}`.toLowerCase().includes(q);
     });
-  }, [events, query, typeFilter]);
+  }, [events, query, typeFilter, timeFilter]);
 
   const rows: EventRow[] = filteredEvents.map((event) => ({
     id: event.eventId,
@@ -238,7 +244,7 @@ export default function AdminEventsPage() {
         </div>
       )}
 
-      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+      <div className="mb-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_220px]">
         <Field label="Search">
           <Input
             icon={<Search size={16} />}
@@ -246,6 +252,17 @@ export default function AdminEventsPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+        </Field>
+        <Field label="When">
+          <select
+            className="h-9 w-full rounded-control border border-(--border-default) bg-gray-0 px-3 text-body text-heading"
+            value={timeFilter}
+            onChange={(event) => setTimeFilter(event.target.value as "all" | "upcoming" | "past")}
+          >
+            <option value="all">All events</option>
+            <option value="upcoming">Upcoming events</option>
+            <option value="past">Past events</option>
+          </select>
         </Field>
         <Field label="Type">
           <select
@@ -273,7 +290,7 @@ export default function AdminEventsPage() {
       ) : (
         <Table<EventRow>
           rows={rows}
-          empty={events.length === 0 ? "No events found." : "No events match that search."}
+          empty={events.length === 0 ? "No events found." : "No events match these filters."}
           columns={[
             { key: "title", header: "Event" },
             {
