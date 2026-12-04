@@ -238,7 +238,7 @@ export default function AdminClubsPage() {
       <Modal
         open={openCreate}
         title="Create club"
-        description="Leader ID must be a student user with the CLUB_LEADER role."
+        description="Paste the leader's user ID (click their name on the Students page to copy it). They become a club leader automatically."
         onClose={() => setOpenCreate(false)}
         footer={
           <>
