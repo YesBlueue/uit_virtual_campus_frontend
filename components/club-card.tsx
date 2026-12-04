@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Users } from "lucide-react";
 import type { Club } from "@/lib/types/clubs";
@@ -9,7 +10,14 @@ function clubInitials(name: string): string {
   return (words.length ? words : [name]).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }
 
-export function ClubCard({ club }: { club: Club }) {
+export function ClubCard({
+  club,
+  badge,
+}: {
+  club: Club;
+  /** Shown in the footer, e.g. your membership in the club. */
+  badge?: ReactNode;
+}) {
   return (
     // The whole card is the link: a bigger target than a small "View profile" button.
     <Link
@@ -37,9 +45,12 @@ export function ClubCard({ club }: { club: Club }) {
         </div>
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-(--border-default) px-4 py-2.5">
-        <span className="flex items-center gap-1.5 text-small text-muted">
-          <Users size={14} className="text-icon-muted" />
-          {club.activeMemberCount} {club.activeMemberCount === 1 ? "member" : "members"}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-1.5 text-small text-muted">
+            <Users size={14} className="text-icon-muted" />
+            {club.activeMemberCount} {club.activeMemberCount === 1 ? "member" : "members"}
+          </span>
+          {badge}
         </span>
         <span className="flex items-center gap-0.5 text-small font-medium text-brand-500 group-hover:text-brand-700">
           View profile
