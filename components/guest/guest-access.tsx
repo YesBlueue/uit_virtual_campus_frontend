@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Lock } from "lucide-react";
+import { PageHeader } from "@/components/shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Table } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 /** Pages a guest can browse. Everything else under /student shows a sign-in screen. */
@@ -38,26 +41,10 @@ function AccountLinks({ className }: { className?: string }) {
   );
 }
 
-export function GuestBanner() {
-  return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-card border border-brand-200 bg-brand-50 px-4 py-2.5 text-small text-brand-900">
-      <span>
-        You&apos;re browsing as a guest. Sign in with your UIT account to book rooms, join clubs and see your classes.
-      </span>
-      <span className="flex gap-3 font-medium">
-        <Link href="/login" className="text-brand-700 hover:underline">
-          Sign in
-        </Link>
-        <Link href="/signup" className="text-brand-700 hover:underline">
-          Sign up
-        </Link>
-      </span>
-    </div>
-  );
-}
-
 export function GuestLockedPage({ pathname }: { pathname: string }) {
   const reason = LOCKED_REASONS[pathname] ?? "This page needs a UIT account.";
+  if (pathname === "/student/reservations") return <SampleReservations message={reason} />;
+  if (pathname === "/student/students") return <SampleStudents message={reason} />;
   return (
     <Card className="mx-auto mt-8 max-w-md text-center">
       <span className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600">
@@ -108,6 +95,102 @@ export function GuestBlur({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// Made-up rows shown blurred on locked pages, so guests see what the page holds
+// without any real reservation or student data being sent to them.
+
+type SampleReservation = Record<string, unknown> & {
+  id: number;
+  room: string;
+  date: string;
+  time: string;
+  purpose: string;
+  status: "Approved" | "Pending" | "Rejected";
+};
+
+const SAMPLE_RESERVATIONS: SampleReservation[] = [
+  { id: 1, room: "Room 201", date: "Mon, Dec 7", time: "1:00 PM – 3:00 PM", purpose: "Project meeting", status: "Approved" },
+  { id: 2, room: "Lab 2", date: "Tue, Dec 8", time: "10:00 AM – 12:00 PM", purpose: "Club workshop", status: "Pending" },
+  { id: 3, room: "Room 305", date: "Wed, Dec 9", time: "3:00 PM – 4:00 PM", purpose: "Study group", status: "Pending" },
+  { id: 4, room: "Seminar Room", date: "Fri, Dec 11", time: "9:00 AM – 11:00 AM", purpose: "Presentation practice", status: "Rejected" },
+  { id: 5, room: "Room 102", date: "Mon, Dec 14", time: "2:00 PM – 3:00 PM", purpose: "Team discussion", status: "Approved" },
+];
+
+const STATUS_TONE = { Approved: "success", Pending: "warning", Rejected: "error" } as const;
+
+function SampleReservations({ message }: { message: string }) {
+  return (
+    <div>
+      <PageHeader breadcrumb={["Home", "Reservations"]} title="Room Reservation" />
+      <GuestBlur message={message}>
+        <Table<SampleReservation>
+          columns={[
+            { key: "room", header: "Room" },
+            { key: "date", header: "Date", nowrap: true },
+            { key: "time", header: "Time", nowrap: true },
+            { key: "purpose", header: "Purpose" },
+            {
+              key: "status",
+              header: "Status",
+              align: "right",
+              render: (row) => <Badge tone={STATUS_TONE[row.status]}>{row.status}</Badge>,
+            },
+          ]}
+          rows={SAMPLE_RESERVATIONS}
+        />
+      </GuestBlur>
+    </div>
+  );
+}
+
+type SampleStudent = Record<string, unknown> & {
+  id: number;
+  name: string;
+  studentNumber: string;
+  className: string;
+  email: string;
+};
+
+const SAMPLE_STUDENTS: SampleStudent[] = [
+  { id: 1, name: "Sample Student", studentNumber: "UIT-0001", className: "Year 1 • Section A", email: "student1@example.com" },
+  { id: 2, name: "Sample Student", studentNumber: "UIT-0002", className: "Year 2 • Section C", email: "student2@example.com" },
+  { id: 3, name: "Sample Student", studentNumber: "UIT-0003", className: "Year 3 • CS", email: "student3@example.com" },
+  { id: 4, name: "Sample Student", studentNumber: "UIT-0004", className: "Year 4 • CT • Cyber Security", email: "student4@example.com" },
+  { id: 5, name: "Sample Student", studentNumber: "UIT-0005", className: "Year 5 • CS • Software Engineering", email: "student5@example.com" },
+  { id: 6, name: "Sample Student", studentNumber: "UIT-0006", className: "Year 1 • Section D", email: "student6@example.com" },
+];
+
+function SampleStudents({ message }: { message: string }) {
+  return (
+    <div>
+      <PageHeader
+        breadcrumb={["Home", "Students"]}
+        title="Students"
+        description="Find classmates and other UIT students by name, year or class."
+      />
+      <GuestBlur message={message}>
+        <Table<SampleStudent>
+          columns={[
+            {
+              key: "name",
+              header: "Name",
+              render: (row) => (
+                <span className="flex items-center gap-3">
+                  <span className="size-8 shrink-0 rounded-full bg-brand-50" />
+                  <span className="font-medium text-heading">{row.name}</span>
+                </span>
+              ),
+            },
+            { key: "studentNumber", header: "Student number", nowrap: true },
+            { key: "className", header: "Class" },
+            { key: "email", header: "Email" },
+          ]}
+          rows={SAMPLE_STUDENTS}
+        />
+      </GuestBlur>
     </div>
   );
 }

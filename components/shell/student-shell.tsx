@@ -10,7 +10,7 @@ import { ProfileMenu } from "./profile-menu";
 import { NotificationMenu } from "./notification-menu";
 import { STUDENT_NAV } from "./nav-config";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
-import { GuestBanner, GuestLockedPage, isGuestPage } from "@/components/guest/guest-access";
+import { GuestLockedPage, isGuestPage } from "@/components/guest/guest-access";
 import { getMyClubs } from "@/lib/api/clubs";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import { NotificationsProvider, useNotifications } from "@/lib/notifications";
@@ -134,7 +134,6 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         />
         <main className={`min-w-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto"}`}>
           <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-4 md:p-6"}>
-            {isGuest && <GuestBanner />}
             {isGuest && !isGuestPage(pathname) ? <GuestLockedPage pathname={pathname} /> : children}
           </div>
         </main>
