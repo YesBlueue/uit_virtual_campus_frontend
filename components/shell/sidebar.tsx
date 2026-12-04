@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Lock, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import type { NavGroup } from "./nav-config";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
@@ -137,9 +137,7 @@ function NavList({
                     aria-current={active ? "page" : undefined}
                     // Icon alone is ambiguous, so give it an accessible name and a
                     // native tooltip when the label is hidden.
-                    aria-label={
-                      collapsed || item.locked ? `${item.label}${item.locked ? " (sign in required)" : ""}` : undefined
-                    }
+                    aria-label={collapsed ? item.label : undefined}
                     title={collapsed ? item.label : undefined}
                     className={cn(
                       // Taller rows in the phone drawer for easier tapping.
@@ -153,7 +151,6 @@ function NavList({
                   >
                     <Icon size={17} className="shrink-0" />
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                    {item.locked && !collapsed && <Lock size={14} className="shrink-0 text-white/50" />}
                     {item.badge !== undefined &&
                       (collapsed ? (
                         <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-brand-300" />

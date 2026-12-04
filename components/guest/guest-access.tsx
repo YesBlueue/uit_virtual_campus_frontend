@@ -2,10 +2,14 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Lock, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Tabs } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
@@ -125,6 +129,19 @@ function SampleReservations({ message }: { message: string }) {
   return (
     <div>
       <PageHeader breadcrumb={["Home", "Reservations"]} title="Room Reservation" />
+      {/* Looks like the real page; the tabs don't filter anything for guests. */}
+      <Tabs
+        activeId="all"
+        onSelect={() => undefined}
+        className="mb-4"
+        tabs={[
+          { id: "all", label: "All", count: SAMPLE_RESERVATIONS.length },
+          { id: "PENDING", label: "Pending", count: 2 },
+          { id: "APPROVED", label: "Approved", count: 2 },
+          { id: "REJECTED", label: "Rejected", count: 1 },
+          { id: "CANCELLED", label: "Cancelled", count: 0 },
+        ]}
+      />
       <GuestBlur message={message}>
         <Table<SampleReservation>
           columns={[
@@ -171,6 +188,26 @@ function SampleStudents({ message }: { message: string }) {
         title="Students"
         description="Find classmates and other UIT students by name, year or class."
       />
+      {/* Looks like the real page's filters; they do nothing for guests. */}
+      <Card padding={16} className="mb-4">
+        <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1.5fr]">
+          <Field label="Search" htmlFor="guest-student-search">
+            <Input
+              id="guest-student-search"
+              type="search"
+              icon={<Search size={16} />}
+              placeholder="Name, email or student number"
+              readOnly
+            />
+          </Field>
+          <Field label="Year" htmlFor="guest-student-year">
+            <Select id="guest-student-year" options={["All years"]} defaultValue="All years" />
+          </Field>
+          <Field label="Class" htmlFor="guest-student-class">
+            <Select id="guest-student-class" options={["All classes"]} defaultValue="All classes" />
+          </Field>
+        </div>
+      </Card>
       <GuestBlur message={message}>
         <Table<SampleStudent>
           columns={[

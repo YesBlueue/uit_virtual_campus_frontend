@@ -69,12 +69,10 @@ function StudentShellContent({ children }: { children: ReactNode }) {
   const navGroups = useMemo(
     () =>
       isGuest
-        ? // Guests see what an account offers: booking rooms and the student list are locked.
+        ? // Guests see the same menu, minus Messages; Reservations and Students show blurred samples.
           STUDENT_NAV.filter((group) => group.section !== "My Club").map((group) => ({
             ...group,
-            items: group.items.map((item) =>
-              isGuestPage(item.href) ? item : { ...item, locked: true },
-            ),
+            items: group.items.filter((item) => item.href !== "/student/messages"),
           }))
         : STUDENT_NAV.filter((group) => group.section !== "My Club" || managedClubs.length > 0).map((group) =>
         group.section === "My Club" && managedClubs[0]

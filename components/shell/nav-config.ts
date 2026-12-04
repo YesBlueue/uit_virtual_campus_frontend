@@ -16,8 +16,6 @@ export type NavItem = {
   icon: LucideIcon;
   label: string;
   badge?: number;
-  /** Shown with a lock: guests see the page exists but must sign in to use it. */
-  locked?: boolean;
 };
 
 /** Nav is grouped so the sections describe what the system does, not just list screens. */
@@ -44,9 +42,9 @@ export const STUDENT_NAV: NavGroup[] = [
   {
     section: "Campus Life",
     items: [
-      { href: "/student/clubs", icon: Users, label: "Clubs" },
-      { href: "/student/events", icon: CalendarClock, label: "Events" },
       { href: "/student/students", icon: GraduationCap, label: "Students" },
+      { href: "/student/events", icon: CalendarClock, label: "Events" },
+      { href: "/student/clubs", icon: Users, label: "Clubs" },
       { href: "/student/messages", icon: MessageSquare, label: "Messages" },
     ],
   },
