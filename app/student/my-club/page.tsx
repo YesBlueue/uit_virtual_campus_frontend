@@ -581,343 +581,347 @@ export default function MyClubPage() {
       )}
 
       <div className="grid gap-6 *:min-w-0 lg:grid-cols-[1.4fr_1fr]">
-        <div className="flex flex-col gap-6">
-          <Card>
+        <Card>
+          <CardHeader
+            title="Club profile"
+            subtitle="Shown in the student club directory."
+            action={
+              <Button size="sm" iconLeft={<Save size={16} />} disabled={!dirty || saving} onClick={saveProfile}>
+                Save
+              </Button>
+            }
+          />
+          <div className="grid gap-4">
+            <Field label="Club name" required>
+              <Input
+                value={profileDraft.clubName}
+                onChange={(event) => setProfileDraft({ ...profileDraft, clubName: event.target.value })}
+              />
+            </Field>
+            <Field label="Description">
+              <Textarea
+                rows={4}
+                maxLength={2000}
+                value={profileDraft.description}
+                onChange={(event) => setProfileDraft({ ...profileDraft, description: event.target.value })}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Contact email">
+                <Input
+                  type="email"
+                  icon={<Mail size={16} />}
+                  value={profileDraft.contactEmail}
+                  onChange={(event) => setProfileDraft({ ...profileDraft, contactEmail: event.target.value })}
+                />
+              </Field>
+              <Field label="Contact phone">
+                <Input
+                  type="tel"
+                  icon={<Phone size={16} />}
+                  value={profileDraft.contactPhone}
+                  onChange={(event) => setProfileDraft({ ...profileDraft, contactPhone: event.target.value })}
+                />
+              </Field>
+            </div>
+            <Field label="Logo">
+              <ImageInput
+                shape="square"
+                value={profileDraft.logoUrl}
+                onChange={(url) => setProfileDraft({ ...profileDraft, logoUrl: url })}
+              />
+            </Field>
+          </div>
+        </Card>
+
+        {/* On wide screens the gallery takes the profile card's height instead of setting its own. */}
+        <div className="relative">
+          <Card className="flex flex-col lg:absolute lg:inset-0">
+            <CardHeader className="shrink-0" title="Gallery" subtitle={`${gallery.length} images`} />
+            {/* Scrolls inside the card so it stays as tall as the club profile next to it. */}
+            <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-2">
+              <div className="grid gap-3">
+                <Field label="Photo" required>
+                  <ImageInput value={galleryDraft.imageUrl} onChange={(url) => setGalleryDraft({ ...galleryDraft, imageUrl: url })} />
+                </Field>
+                <Field label="Caption">
+                  <Textarea
+                    rows={2}
+                    maxLength={500}
+                    value={galleryDraft.caption}
+                    onChange={(event) => setGalleryDraft({ ...galleryDraft, caption: event.target.value })}
+                  />
+                </Field>
+                <Button iconLeft={<Plus size={16} />} disabled={gallerySaving} onClick={addGallery}>
+                  Add image
+                </Button>
+              </div>
+
+              {gallery.length === 0 ? (
+                <div className="rounded-control border border-(--border-default) bg-gray-50 p-4 text-body text-muted">
+                  No gallery images have been added yet.
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {gallery.map((item) => (
+                    <figure key={item.galleryId} className="overflow-hidden rounded-control border border-(--border-default)">
+                      <div className="relative grid aspect-video place-items-center bg-gray-100">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={mediaUrl(item.imageUrl)} alt={item.caption ?? ""} className="h-full w-full object-cover" />
+                        <Button
+                          className="absolute top-2 right-2"
+                          size="sm"
+                          variant="destructive"
+                          iconLeft={<Trash2 size={14} />}
+                          disabled={deletingGalleryId === item.galleryId}
+                          onClick={() => deleteGallery(item)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                      <figcaption className="flex items-center gap-2 p-2 text-small text-muted">
+                        <ImageIcon size={14} className="text-icon-muted" />
+                        {item.caption || "No caption"}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-6 *:min-w-0">
+        <Card padding={0}>
+          <div className="p-6 pb-4">
             <CardHeader
-              title="Club profile"
-              subtitle="Shown in the student club directory."
+              title="Club events"
+              subtitle={`${clubEvents.length} scheduled`}
+              className="mb-0"
               action={
-                <Button size="sm" iconLeft={<Save size={16} />} disabled={!dirty || saving} onClick={saveProfile}>
-                  Save
+                <Button size="sm" variant="secondary" iconLeft={<Plus size={16} />} onClick={startEventCreate}>
+                  New event
                 </Button>
               }
             />
-            <div className="grid gap-4">
-              <Field label="Club name" required>
-                <Input
-                  value={profileDraft.clubName}
-                  onChange={(event) => setProfileDraft({ ...profileDraft, clubName: event.target.value })}
-                />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  rows={4}
-                  maxLength={2000}
-                  value={profileDraft.description}
-                  onChange={(event) => setProfileDraft({ ...profileDraft, description: event.target.value })}
-                />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Contact email">
-                  <Input
-                    type="email"
-                    icon={<Mail size={16} />}
-                    value={profileDraft.contactEmail}
-                    onChange={(event) => setProfileDraft({ ...profileDraft, contactEmail: event.target.value })}
-                  />
-                </Field>
-                <Field label="Contact phone">
-                  <Input
-                    type="tel"
-                    icon={<Phone size={16} />}
-                    value={profileDraft.contactPhone}
-                    onChange={(event) => setProfileDraft({ ...profileDraft, contactPhone: event.target.value })}
-                  />
-                </Field>
-              </div>
-              <Field label="Logo">
-                <ImageInput
-                  shape="square"
-                  value={profileDraft.logoUrl}
-                  onChange={(url) => setProfileDraft({ ...profileDraft, logoUrl: url })}
-                />
-              </Field>
-            </div>
-          </Card>
-
-          <Card padding={0}>
-            <div className="p-6 pb-4">
-              <CardHeader
-                title="Club events"
-                subtitle={`${clubEvents.length} scheduled`}
-                className="mb-0"
-                action={
-                  <Button size="sm" variant="secondary" iconLeft={<Plus size={16} />} onClick={startEventCreate}>
-                    New event
-                  </Button>
-                }
-              />
-            </div>
-            <Table<ClubEventRow>
-              bare
-              columns={[
-                { key: "title", header: "Event" },
-                { key: "when", header: "When" },
-                { key: "location", header: "Location" },
-                {
-                  key: "act",
-                  header: "",
-                  align: "right",
-                  width: 180,
-                  render: (row) => (
-                    <span className="inline-flex justify-end gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => startEventEdit(row.event)}>
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={deletingEventId === row.id}
-                        onClick={() => removeEvent(row.event)}
-                      >
-                        Delete
-                      </Button>
-                    </span>
-                  ),
-                },
-              ]}
-              rows={clubEventRows}
-              empty="No club events yet."
-            />
-          </Card>
-
-          <Modal
-            open={eventFormOpen}
-            title={editingEvent ? "Edit event" : "Create event"}
-            description={`This event belongs to ${club.clubName}.`}
-            onClose={closeEventForm}
-            footer={
-              <>
-                <Button variant="secondary" onClick={closeEventForm}>
-                  Cancel
-                </Button>
-                <Button disabled={eventSaving} onClick={saveEvent}>
-                  {editingEvent ? "Save" : "Create"}
-                </Button>
-              </>
-            }
-          >
-            <div className="grid gap-4 pb-2">
-              {eventFormError && <Alert tone="error">{eventFormError}</Alert>}
-              <Field label="Title" required>
-                <Input
-                  value={eventDraft.title}
-                  onChange={(event) => setEventDraft({ ...eventDraft, title: event.target.value })}
-                />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Start" required>
-                  <Input
-                    type="datetime-local"
-                    value={eventDraft.startDatetime}
-                    onChange={(event) => setEventDraft({ ...eventDraft, startDatetime: event.target.value })}
-                  />
-                </Field>
-                <Field label="End" required>
-                  <Input
-                    type="datetime-local"
-                    value={eventDraft.endDatetime}
-                    onChange={(event) => setEventDraft({ ...eventDraft, endDatetime: event.target.value })}
-                  />
-                </Field>
-              </div>
-              <Field label="Location">
-                <Input
-                  value={eventDraft.location}
-                  onChange={(event) => setEventDraft({ ...eventDraft, location: event.target.value })}
-                />
-              </Field>
-              <Field label="Image">
-                <ImageInput value={eventDraft.imageUrl} onChange={(url) => setEventDraft({ ...eventDraft, imageUrl: url })} />
-              </Field>
-              <Field label="Description">
-                <Textarea
-                  rows={3}
-                  maxLength={5000}
-                  value={eventDraft.description}
-                  onChange={(event) => setEventDraft({ ...eventDraft, description: event.target.value })}
-                />
-              </Field>
-            </div>
-          </Modal>
-
-          <div id="join-requests" className="scroll-mt-24">
-            <Card padding={0}>
-              <div className="p-6 pb-4">
-                <CardHeader
-                  title="Join requests"
-                  subtitle={joinRequests.length === 1 ? "1 waiting" : `${joinRequests.length} waiting`}
-                  className="mb-0"
-                />
-              </div>
-              <Table<JoinRequestRow>
-                bare
-                columns={[
-                  { key: "name", header: "Name" },
-                  { key: "email", header: "Email" },
-                  { key: "studentNumber", header: "Student No." },
-                  { key: "year", header: "Year" },
-                  { key: "requested", header: "Requested" },
-                  {
-                    key: "actions",
-                    header: "",
-                    align: "right",
-                    render: (row) => (
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          size="sm"
-                          iconLeft={<Check size={16} />}
-                          disabled={answeringId !== null}
-                          onClick={() => answerJoinRequest(row.request, true)}
-                        >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          iconLeft={<X size={16} />}
-                          disabled={answeringId !== null}
-                          onClick={() => answerJoinRequest(row.request, false)}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    ),
-                  },
-                ]}
-                rows={joinRequestRows}
-                empty="No pending requests."
-              />
-            </Card>
           </div>
+          <Table<ClubEventRow>
+            bare
+            columns={[
+              { key: "title", header: "Event" },
+              { key: "when", header: "When" },
+              { key: "location", header: "Location" },
+              {
+                key: "act",
+                header: "",
+                align: "right",
+                width: 180,
+                render: (row) => (
+                  <span className="inline-flex justify-end gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => startEventEdit(row.event)}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={deletingEventId === row.id}
+                      onClick={() => removeEvent(row.event)}
+                    >
+                      Delete
+                    </Button>
+                  </span>
+                ),
+              },
+            ]}
+            rows={clubEventRows}
+            empty="No club events yet."
+          />
+        </Card>
 
-          <Card padding={0}>
-            <div className="p-6 pb-4">
-              <CardHeader title="Members" subtitle={`${publicMembers.length} active`} className="mb-0" />
+        <Modal
+          open={eventFormOpen}
+          title={editingEvent ? "Edit event" : "Create event"}
+          description={`This event belongs to ${club.clubName}.`}
+          onClose={closeEventForm}
+          footer={
+            <>
+              <Button variant="secondary" onClick={closeEventForm}>
+                Cancel
+              </Button>
+              <Button disabled={eventSaving} onClick={saveEvent}>
+                {editingEvent ? "Save" : "Create"}
+              </Button>
+            </>
+          }
+        >
+          <div className="grid gap-4 pb-2">
+            {eventFormError && <Alert tone="error">{eventFormError}</Alert>}
+            <Field label="Title" required>
+              <Input
+                value={eventDraft.title}
+                onChange={(event) => setEventDraft({ ...eventDraft, title: event.target.value })}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Start" required>
+                <Input
+                  type="datetime-local"
+                  value={eventDraft.startDatetime}
+                  onChange={(event) => setEventDraft({ ...eventDraft, startDatetime: event.target.value })}
+                />
+              </Field>
+              <Field label="End" required>
+                <Input
+                  type="datetime-local"
+                  value={eventDraft.endDatetime}
+                  onChange={(event) => setEventDraft({ ...eventDraft, endDatetime: event.target.value })}
+                />
+              </Field>
             </div>
-            <Table<PublicMemberRow>
-              bare
-              columns={[
-                { key: "name", header: "Name" },
-                { key: "joined", header: "Joined" },
-                { key: "role", header: "Role", align: "right" },
-              ]}
-              rows={publicMemberRows}
-              empty="No active members yet."
-            />
-          </Card>
+            <Field label="Location">
+              <Input
+                value={eventDraft.location}
+                onChange={(event) => setEventDraft({ ...eventDraft, location: event.target.value })}
+              />
+            </Field>
+            <Field label="Image">
+              <ImageInput value={eventDraft.imageUrl} onChange={(url) => setEventDraft({ ...eventDraft, imageUrl: url })} />
+            </Field>
+            <Field label="Description">
+              <Textarea
+                rows={3}
+                maxLength={5000}
+                value={eventDraft.description}
+                onChange={(event) => setEventDraft({ ...eventDraft, description: event.target.value })}
+              />
+            </Field>
+          </div>
+        </Modal>
 
+        <div id="join-requests" className="scroll-mt-24">
           <Card padding={0}>
             <div className="p-6 pb-4">
               <CardHeader
-                title="Manage members"
-                subtitle="Suspend a member to take them out of the club, or reinstate them."
+                title="Join requests"
+                subtitle={joinRequests.length === 1 ? "1 waiting" : `${joinRequests.length} waiting`}
                 className="mb-0"
               />
             </div>
-            <Table<ManageMemberRow>
+            <Table<JoinRequestRow>
               bare
               columns={[
                 { key: "name", header: "Name" },
                 { key: "email", header: "Email" },
                 { key: "studentNumber", header: "Student No." },
                 { key: "year", header: "Year" },
-                {
-                  key: "status",
-                  header: "Status",
-                  render: (row) => (
-                    <Badge tone={row.member.status === "SUSPENDED" ? "warning" : "success"}>
-                      {membershipLabel(row.member.status)}
-                    </Badge>
-                  ),
-                },
+                { key: "requested", header: "Requested" },
                 {
                   key: "actions",
                   header: "",
                   align: "right",
-                  render: (row) =>
-                    row.member.userId === club.leaderId ? (
-                      <span className="text-small text-muted">Leader</span>
-                    ) : row.member.status === "SUSPENDED" ? (
+                  render: (row) => (
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        size="sm"
+                        iconLeft={<Check size={16} />}
+                        disabled={answeringId !== null}
+                        onClick={() => answerJoinRequest(row.request, true)}
+                      >
+                        Approve
+                      </Button>
                       <Button
                         size="sm"
                         variant="secondary"
-                        iconLeft={<RotateCcw size={16} />}
+                        iconLeft={<X size={16} />}
                         disabled={answeringId !== null}
-                        onClick={() => changeMemberStatus(row.member, false)}
+                        onClick={() => answerJoinRequest(row.request, false)}
                       >
-                        Reinstate
+                        Reject
                       </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        iconLeft={<Ban size={16} />}
-                        disabled={answeringId !== null}
-                        onClick={() => changeMemberStatus(row.member, true)}
-                      >
-                        Suspend
-                      </Button>
-                    ),
+                    </div>
+                  ),
                 },
               ]}
-              rows={manageMemberRows}
-              empty="No manageable members yet."
+              rows={joinRequestRows}
+              empty="No pending requests."
             />
           </Card>
         </div>
 
-        <Card>
-          <CardHeader title="Gallery" subtitle={`${gallery.length} images`} />
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-3">
-              <Field label="Photo" required>
-                <ImageInput value={galleryDraft.imageUrl} onChange={(url) => setGalleryDraft({ ...galleryDraft, imageUrl: url })} />
-              </Field>
-              <Field label="Caption">
-                <Textarea
-                  rows={2}
-                  maxLength={500}
-                  value={galleryDraft.caption}
-                  onChange={(event) => setGalleryDraft({ ...galleryDraft, caption: event.target.value })}
-                />
-              </Field>
-              <Button iconLeft={<Plus size={16} />} disabled={gallerySaving} onClick={addGallery}>
-                Add image
-              </Button>
-            </div>
-
-            {gallery.length === 0 ? (
-              <div className="rounded-control border border-(--border-default) bg-gray-50 p-4 text-body text-muted">
-                No gallery images have been added yet.
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {gallery.map((item) => (
-                  <figure key={item.galleryId} className="overflow-hidden rounded-control border border-(--border-default)">
-                    <div className="relative grid aspect-video place-items-center bg-gray-100">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={mediaUrl(item.imageUrl)} alt={item.caption ?? ""} className="h-full w-full object-cover" />
-                      <Button
-                        className="absolute top-2 right-2"
-                        size="sm"
-                        variant="destructive"
-                        iconLeft={<Trash2 size={14} />}
-                        disabled={deletingGalleryId === item.galleryId}
-                        onClick={() => deleteGallery(item)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                    <figcaption className="flex items-center gap-2 p-2 text-small text-muted">
-                      <ImageIcon size={14} className="text-icon-muted" />
-                      {item.caption || "No caption"}
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
-            )}
+        <Card padding={0}>
+          <div className="p-6 pb-4">
+            <CardHeader title="Members" subtitle={`${publicMembers.length} active`} className="mb-0" />
           </div>
+          <Table<PublicMemberRow>
+            bare
+            columns={[
+              { key: "name", header: "Name" },
+              { key: "joined", header: "Joined" },
+              { key: "role", header: "Role", align: "right" },
+            ]}
+            rows={publicMemberRows}
+            empty="No active members yet."
+          />
+        </Card>
+
+        <Card padding={0}>
+          <div className="p-6 pb-4">
+            <CardHeader
+              title="Manage members"
+              subtitle="Suspend a member to take them out of the club, or reinstate them."
+              className="mb-0"
+            />
+          </div>
+          <Table<ManageMemberRow>
+            bare
+            columns={[
+              { key: "name", header: "Name" },
+              { key: "email", header: "Email" },
+              { key: "studentNumber", header: "Student No." },
+              { key: "year", header: "Year" },
+              {
+                key: "status",
+                header: "Status",
+                render: (row) => (
+                  <Badge tone={row.member.status === "SUSPENDED" ? "warning" : "success"}>
+                    {membershipLabel(row.member.status)}
+                  </Badge>
+                ),
+              },
+              {
+                key: "actions",
+                header: "",
+                align: "right",
+                render: (row) =>
+                  row.member.userId === club.leaderId ? (
+                    <span className="text-small text-muted">Leader</span>
+                  ) : row.member.status === "SUSPENDED" ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      iconLeft={<RotateCcw size={16} />}
+                      disabled={answeringId !== null}
+                      onClick={() => changeMemberStatus(row.member, false)}
+                    >
+                      Reinstate
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      iconLeft={<Ban size={16} />}
+                      disabled={answeringId !== null}
+                      onClick={() => changeMemberStatus(row.member, true)}
+                    >
+                      Suspend
+                    </Button>
+                  ),
+              },
+            ]}
+            rows={manageMemberRows}
+            empty="No manageable members yet."
+          />
         </Card>
       </div>
     </div>
