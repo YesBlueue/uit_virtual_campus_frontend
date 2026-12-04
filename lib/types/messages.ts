@@ -60,3 +60,12 @@ export type MessageTypingEvent = {
   conversationId: number;
   senderId: string;
 };
+
+export type MessageDeletedEvent = {
+  conversationId: number;
+  messageId: number;
+  deletedBy: string;
+  lastMessagePreview: string | null;
+  lastMessageAt: string | null;
+  lastSenderId: string | null;
+};

@@ -5,12 +5,15 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
+  CheckCheck,
+  Copy,
   Forward,
   MessageSquarePlus,
   Pencil,
   Reply,
   Search,
   Send,
+  Trash2,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -48,6 +51,7 @@ export function StudentMessagesView() {
     loadOlderMessages,
     sendMessage,
     editMessage,
+    deleteMessage,
     openSavedMessages,
     forwardMessage,
     saveMessageToSaved,
@@ -63,7 +67,14 @@ export function StudentMessagesView() {
 
   const [replyingTo, setReplyingTo] = useState<ReplyPreview | null>(null);
   const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
-  const [selectedBubbleId, setSelectedBubbleId] = useState<number | null>(null);
+  const [deletingMessage, setDeletingMessage] = useState<ChatMessage | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    message: ChatMessage;
+    x?: number;
+    y?: number;
+  } | null>(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
 
   // New chat modal state
@@ -116,6 +127,15 @@ export function StudentMessagesView() {
     return () => clearTimeout(timer);
   }, [highlightedMessageId]);
 
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setContextMenu(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [contextMenu]);
+
   const savedConversation = useMemo(
     () => conversations.find((c) => c.type === "SAVED") ?? null,
     [conversations],
@@ -152,17 +172,6 @@ export function StudentMessagesView() {
     const q = threadFilter.trim().toLowerCase();
     return !q || "saved messages".includes(q);
   }, [threadFilter]);
-
-  const latestOutgoingMessageId = useMemo(() => {
-    if (!currentUserId || activeConversation?.type === "SAVED") return null;
-    for (let i = activeMessages.length - 1; i >= 0; i--) {
-      const m = activeMessages[i];
-      if (m.senderId === currentUserId && !m.pending && !m.failed) {
-        return m.messageId;
-      }
-    }
-    return null;
-  }, [activeConversation?.type, activeMessages, currentUserId]);
 
   // Preserve scroll position when prepending older messages; scroll to bottom on new messages/switch.
   useEffect(() => {
@@ -244,7 +253,7 @@ export function StudentMessagesView() {
   const selectConversation = (conversationId: number | null) => {
     setReplyingTo(null);
     setEditingMessage(null);
-    setSelectedBubbleId(null);
+    setContextMenu(null);
     setSendError(null);
     setDraft("");
     setActiveConversationId(conversationId);
@@ -270,7 +279,7 @@ export function StudentMessagesView() {
   const handleStartReply = (message: ChatMessage) => {
     if (message.pending || message.failed) return;
     setEditingMessage(null);
-    setSelectedBubbleId(null);
+    setContextMenu(null);
     setReplyingTo({
       messageId: message.messageId,
       senderId: message.senderId,
@@ -283,11 +292,21 @@ export function StudentMessagesView() {
   const handleStartEdit = (message: ChatMessage) => {
     if (message.pending || message.failed || message.senderId !== currentUserId) return;
     setReplyingTo(null);
-    setSelectedBubbleId(null);
+    setContextMenu(null);
     setEditingMessage(message);
     setDraft(message.body);
     setSendError(null);
     composerWrapperRef.current?.querySelector("input")?.focus();
+  };
+
+  const handleCopyMessage = async (message: ChatMessage) => {
+    setContextMenu(null);
+    const copied = await copyTextToClipboard(message.body);
+    if (copied) {
+      setStatusNotice("Message copied");
+    } else {
+      setSendError("Could not copy message to clipboard.");
+    }
   };
 
   const handleCancelComposerMode = () => {
@@ -303,7 +322,7 @@ export function StudentMessagesView() {
 
   const handleSaveToSaved = async (message: ChatMessage) => {
     if (activeConversationId === null || message.pending || message.failed) return;
-    setSelectedBubbleId(null);
+    setContextMenu(null);
     try {
       await saveMessageToSaved(activeConversationId, message.messageId);
       setStatusNotice("Saved to Saved Messages");
@@ -314,12 +333,42 @@ export function StudentMessagesView() {
 
   const handleOpenForward = (message: ChatMessage) => {
     if (message.pending || message.failed) return;
-    setSelectedBubbleId(null);
+    setContextMenu(null);
     setForwardingMessage(message);
     setForwardQuery("");
     setSelectedForwardConvIds([]);
     setSelectedForwardUserIds([]);
     setForwardError(null);
+  };
+
+  const handleOpenDelete = (message: ChatMessage) => {
+    if (message.pending || message.failed || message.senderId !== currentUserId) return;
+    setContextMenu(null);
+    setDeleteError(null);
+    setDeletingMessage(message);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingMessage || activeConversationId === null || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const targetId = deletingMessage.messageId;
+    try {
+      await deleteMessage(activeConversationId, targetId);
+      if (editingMessage?.messageId === targetId) {
+        setEditingMessage(null);
+        setDraft("");
+      }
+      if (replyingTo?.messageId === targetId) {
+        setReplyingTo(null);
+      }
+      setDeletingMessage(null);
+      setStatusNotice("Message deleted");
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : "Failed to delete message.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleSendOrSaveEdit = async () => {
@@ -614,7 +663,7 @@ export function StudentMessagesView() {
 
             <div
               ref={scrollRef}
-              className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6"
+              className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-gray-50/40 p-3 md:gap-3 md:bg-gray-0 md:p-6"
             >
               {activeThread?.hasMore && (
                 <div className="flex justify-center pb-2">
@@ -644,18 +693,17 @@ export function StudentMessagesView() {
                     message={msg}
                     own={msg.senderId === currentUserId}
                     isSavedThread={activeConversation.type === "SAVED"}
-                    actionsOpen={selectedBubbleId === msg.messageId}
                     highlighted={highlightedMessageId === msg.messageId}
                     seen={
-                      msg.messageId === latestOutgoingMessageId &&
+                      activeConversation.type !== "SAVED" &&
                       activeConversation.peerLastReadMessageId !== null &&
                       activeConversation.peerLastReadMessageId >= msg.messageId
                     }
-                    onToggleSelect={() =>
-                      setSelectedBubbleId((cur) => (cur === msg.messageId ? null : msg.messageId))
-                    }
+                    onOpenMenu={(coords) => setContextMenu({ message: msg, ...coords })}
                     onReply={() => handleStartReply(msg)}
+                    onCopy={() => void handleCopyMessage(msg)}
                     onEdit={() => handleStartEdit(msg)}
+                    onDelete={() => handleOpenDelete(msg)}
                     onSave={() => void handleSaveToSaved(msg)}
                     onForward={() => handleOpenForward(msg)}
                     onClickQuote={(targetId) => handleJumpToMessage(targetId)}
@@ -703,17 +751,21 @@ export function StudentMessagesView() {
               </div>
             )}
 
-            <div ref={composerWrapperRef} className="flex shrink-0 items-center gap-2 border-t border-(--border-default) p-4">
+            <div
+              ref={composerWrapperRef}
+              className="flex shrink-0 items-center gap-2 border-t border-(--border-default) bg-gray-0 px-3 py-2.5 md:p-4"
+            >
               <Input
                 placeholder={
                   editingMessage
                     ? "Edit your message"
                     : activeConversation.type === "SAVED"
                       ? "Write a note to yourself..."
-                      : "Write a message"
+                      : "Message"
                 }
                 value={draft}
                 maxLength={MAX_MESSAGE_LENGTH}
+                className="rounded-full px-4 md:rounded-control md:px-3"
                 onChange={(e) => handleDraftChange(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape" && (editingMessage || replyingTo)) {
@@ -728,11 +780,13 @@ export function StudentMessagesView() {
                 }}
               />
               <Button
+                aria-label={editingMessage ? "Save edit" : "Send message"}
+                className="size-9 shrink-0 rounded-full p-0 md:h-9 md:w-auto md:rounded-control md:px-4"
                 iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
                 disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
                 onClick={() => void handleSendOrSaveEdit()}
               >
-                {editingMessage ? "Save" : "Send"}
+                <span className="hidden md:inline">{editingMessage ? "Save" : "Send"}</span>
               </Button>
             </div>
           </>
@@ -933,6 +987,67 @@ export function StudentMessagesView() {
           </div>
         </div>
       </Modal>
+
+      {/* Delete message confirmation modal */}
+      <Modal
+        open={deletingMessage !== null}
+        title="Delete message?"
+        description="This removes the message for everyone in this chat."
+        onClose={() => {
+          if (deleting) return;
+          setDeletingMessage(null);
+          setDeleteError(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={deleting}
+              onClick={() => {
+                setDeletingMessage(null);
+                setDeleteError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              iconLeft={<Trash2 size={15} />}
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {deleting ? "Deleting…" : "Delete"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 pb-2">
+          {deletingMessage && (
+            <div className="rounded-card border border-(--border-default) bg-gray-50 px-3 py-2 text-small text-ink">
+              <span className="line-clamp-3">{deletingMessage.body}</span>
+            </div>
+          )}
+          {deleteError && <Alert tone="error">{deleteError}</Alert>}
+        </div>
+      </Modal>
+
+      {/* Telegram-style message context menu (phone tap & desktop right-click) */}
+      {contextMenu && (
+        <TelegramMessageMenu
+          message={contextMenu.message}
+          own={contextMenu.message.senderId === currentUserId}
+          isSavedThread={activeConversation?.type === "SAVED"}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          onClose={() => setContextMenu(null)}
+          onReply={() => handleStartReply(contextMenu.message)}
+          onCopy={() => void handleCopyMessage(contextMenu.message)}
+          onEdit={() => handleStartEdit(contextMenu.message)}
+          onSave={() => void handleSaveToSaved(contextMenu.message)}
+          onForward={() => handleOpenForward(contextMenu.message)}
+          onDelete={() => handleOpenDelete(contextMenu.message)}
+        />
+      )}
     </div>
   );
 }
@@ -1044,12 +1159,13 @@ function LiveMessageBubble({
   message,
   own,
   isSavedThread,
-  actionsOpen,
   highlighted,
   seen,
-  onToggleSelect,
+  onOpenMenu,
   onReply,
+  onCopy,
   onEdit,
+  onDelete,
   onSave,
   onForward,
   onClickQuote,
@@ -1057,12 +1173,13 @@ function LiveMessageBubble({
   message: ChatMessage;
   own: boolean;
   isSavedThread: boolean;
-  actionsOpen: boolean;
   highlighted: boolean;
   seen: boolean;
-  onToggleSelect: () => void;
+  onOpenMenu: (coords?: { x: number; y: number }) => void;
   onReply: () => void;
+  onCopy: () => void;
   onEdit: () => void;
+  onDelete: () => void;
   onSave: () => void;
   onForward: () => void;
   onClickQuote: (targetMessageId: number) => void;
@@ -1071,24 +1188,30 @@ function LiveMessageBubble({
   const timeText = message.pending
     ? "Sending…"
     : message.failed
-      ? "Failed to send"
+      ? "Failed"
       : formatClockTime(message.createdAt);
 
   const actionsBar = canAct ? (
     <div
       className={cn(
-        "flex shrink-0 items-center gap-0.5 rounded-full border border-(--border-default) bg-gray-0 px-1 py-0.5 shadow-xs transition-opacity",
-        actionsOpen
-          ? "opacity-100"
-          : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+        "hidden shrink-0 items-center gap-0.5 rounded-full border border-(--border-default) bg-gray-0 px-1 py-0.5 shadow-xs transition-opacity md:flex",
+        "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
       )}
     >
       <ActionIconButton label="Reply" onClick={onReply}>
         <Reply size={14} />
       </ActionIconButton>
+      <ActionIconButton label="Copy" onClick={onCopy}>
+        <Copy size={14} />
+      </ActionIconButton>
       {own && (
         <ActionIconButton label="Edit" onClick={onEdit}>
           <Pencil size={14} />
+        </ActionIconButton>
+      )}
+      {own && (
+        <ActionIconButton label="Delete" onClick={onDelete}>
+          <Trash2 size={14} />
         </ActionIconButton>
       )}
       {!isSavedThread && (
@@ -1106,7 +1229,7 @@ function LiveMessageBubble({
     <div
       data-message-id={message.messageId}
       className={cn(
-        "group flex flex-col gap-1 rounded-card transition-shadow",
+        "group flex flex-col gap-1 rounded-2xl transition-shadow",
         own ? "items-end" : "items-start",
         highlighted && "ring-2 ring-brand-400 ring-offset-2",
       )}
@@ -1114,12 +1237,22 @@ function LiveMessageBubble({
       <div className={cn("flex max-w-full items-center gap-1.5", own ? "flex-row" : "flex-row-reverse")}>
         {actionsBar}
         <div
-          onClick={() => canAct && onToggleSelect()}
+          onClick={() => {
+            if (!canAct) return;
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+              onOpenMenu();
+            }
+          }}
+          onContextMenu={(e) => {
+            if (!canAct) return;
+            e.preventDefault();
+            onOpenMenu({ x: e.clientX, y: e.clientY });
+          }}
           className={cn(
-            "max-w-[78vw] cursor-pointer rounded-card px-3.5 py-2 text-body whitespace-pre-wrap break-words md:max-w-[520px] md:cursor-default",
+            "max-w-[82vw] cursor-pointer rounded-2xl px-3.5 py-2 text-body whitespace-pre-wrap break-words shadow-xs md:max-w-[520px] md:cursor-default",
             own
-              ? "bg-brand-500 text-white"
-              : "border border-(--border-default) bg-gray-50 text-ink",
+              ? "rounded-br-xs bg-brand-500 text-white"
+              : "rounded-bl-xs border border-(--border-default) bg-gray-0 text-ink md:bg-gray-50",
             message.pending && "opacity-75",
           )}
         >
@@ -1157,15 +1290,137 @@ function LiveMessageBubble({
           )}
 
           <span>{message.body}</span>
+
+          <div
+            className={cn(
+              "mt-1 flex items-center justify-end gap-1 text-[11px] leading-none select-none",
+              message.failed
+                ? own
+                  ? "text-white/95 underline"
+                  : "text-error"
+                : own
+                  ? "text-white/80"
+                  : "text-muted",
+            )}
+          >
+            {message.editedAt && <span>edited</span>}
+            <span>{timeText}</span>
+            {own && !message.pending && !message.failed && !isSavedThread && (
+              seen ? <CheckCheck size={14} className="shrink-0" /> : <Check size={13} className="shrink-0" />
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
 
-      <div className="flex items-center gap-1.5 text-small text-muted">
-        {message.editedAt && <span>Edited ·</span>}
-        <span className={message.failed ? "text-error" : undefined}>{timeText}</span>
-        {own && seen && <span>· Seen</span>}
+function TelegramMessageMenu({
+  message,
+  own,
+  isSavedThread,
+  x,
+  y,
+  onClose,
+  onReply,
+  onCopy,
+  onEdit,
+  onSave,
+  onForward,
+  onDelete,
+}: {
+  message: ChatMessage;
+  own: boolean;
+  isSavedThread: boolean;
+  x?: number;
+  y?: number;
+  onClose: () => void;
+  onReply: () => void;
+  onCopy: () => void;
+  onEdit: () => void;
+  onSave: () => void;
+  onForward: () => void;
+  onDelete: () => void;
+}) {
+  const positioned = x !== undefined && y !== undefined && typeof window !== "undefined";
+  const left = positioned ? Math.max(12, Math.min(x, window.innerWidth - 248)) : undefined;
+  const top = positioned ? Math.max(12, Math.min(y, window.innerHeight - 310)) : undefined;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Message actions"
+      onClick={onClose}
+      className={cn(
+        "fixed inset-0 z-50",
+        positioned
+          ? "bg-transparent"
+          : "flex flex-col items-center justify-center gap-3 bg-gray-900/35 p-4 backdrop-blur-[2px]",
+      )}
+    >
+      {!positioned && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={cn(
+            "w-full max-w-sm rounded-2xl px-4 py-2.5 text-body shadow-md",
+            own
+              ? "bg-brand-500 text-white"
+              : "border border-(--border-default) bg-gray-0 text-ink",
+          )}
+        >
+          <div className="line-clamp-4 whitespace-pre-wrap break-words">{message.body}</div>
+        </div>
+      )}
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={positioned ? { position: "fixed", left, top } : undefined}
+        className="w-60 overflow-hidden rounded-2xl border border-(--border-default) bg-gray-0 py-1.5 shadow-lg"
+      >
+        <MenuActionRow icon={<Reply size={17} />} label="Reply" onClick={onReply} />
+        <MenuActionRow icon={<Copy size={17} />} label="Copy" onClick={onCopy} />
+        {own && <MenuActionRow icon={<Pencil size={17} />} label="Edit" onClick={onEdit} />}
+        {!isSavedThread && (
+          <MenuActionRow icon={<Bookmark size={17} />} label="Save" onClick={onSave} />
+        )}
+        <MenuActionRow icon={<Forward size={17} />} label="Forward" onClick={onForward} />
+        {own && (
+          <MenuActionRow
+            icon={<Trash2 size={17} />}
+            label="Delete"
+            destructive
+            onClick={onDelete}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+function MenuActionRow({
+  icon,
+  label,
+  destructive,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  destructive?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-body transition-colors hover:bg-gray-50",
+        destructive ? "text-error" : "text-heading",
+      )}
+    >
+      <span className={destructive ? "text-error" : "text-icon-muted"}>{icon}</span>
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -1284,4 +1539,29 @@ function formatClockTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback below for restricted contexts.
+    }
+  }
+  if (typeof document === "undefined") return false;
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }

@@ -77,6 +77,15 @@ export function editChatMessage(
   );
 }
 
+export function deleteChatMessage(conversationId: number, messageId: number): Promise<void> {
+  return apiFetch<void>(
+    `/api/messages/conversations/${conversationId}/messages/${messageId}`,
+    {
+      method: "DELETE",
+    },
+  );
+}
+
 export function forwardChatMessage(payload: {
   sourceConversationId: number;
   sourceMessageId: number;

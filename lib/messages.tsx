@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   createOrGetConversation,
+  deleteChatMessage,
   editChatMessage,
   forwardChatMessage,
   getConversationMessages,
@@ -26,6 +27,7 @@ import { useNotifications } from "@/lib/notifications";
 import type {
   ChatMessage,
   ConversationSummary,
+  MessageDeletedEvent,
   MessageReadEvent,
   MessageTypingEvent,
   ReplyPreview,
@@ -407,6 +409,38 @@ function useMessagesState() {
     [],
   );
 
+  const deleteMessage = useCallback(async (conversationId: number, messageId: number) => {
+    await deleteChatMessage(conversationId, messageId);
+    setThreads((prev) => {
+      const existing = prev[conversationId];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [conversationId]: {
+          ...existing,
+          items: applyDeletedMessage(existing.items, messageId),
+        },
+      };
+    });
+    const remaining = (threadsRef.current[conversationId]?.items ?? []).filter(
+      (m) => m.messageId !== messageId && !m.pending && !m.failed,
+    );
+    const newLatest = remaining[remaining.length - 1] ?? null;
+    setConversations((prev) =>
+      sortConversations(
+        prev.map((c) => {
+          if (c.conversationId !== conversationId) return c;
+          return {
+            ...c,
+            lastMessagePreview: newLatest ? buildPreview(newLatest.body) : null,
+            lastMessageAt: newLatest ? newLatest.createdAt : null,
+            lastSenderId: newLatest ? newLatest.senderId : null,
+          };
+        }),
+      ),
+    );
+  }, []);
+
   const openSavedMessages = useCallback(async (): Promise<ConversationSummary> => {
     const existing = conversationsRef.current.find((c) => c.type === "SAVED");
     if (existing) return existing;
@@ -598,6 +632,46 @@ function useMessagesState() {
       }
     });
 
+    const unsubDeleted = subscribeStreamEvent("chat_message_deleted", (raw) => {
+      try {
+        const event = JSON.parse(raw) as MessageDeletedEvent;
+        setThreads((prev) => {
+          const existing = prev[event.conversationId];
+          if (!existing) return prev;
+          return {
+            ...prev,
+            [event.conversationId]: {
+              ...existing,
+              items: applyDeletedMessage(existing.items, event.messageId),
+            },
+          };
+        });
+
+        setConversations((prev) =>
+          sortConversations(
+            prev.map((c) => {
+              if (c.conversationId !== event.conversationId) return c;
+              return {
+                ...c,
+                lastMessagePreview: event.lastMessagePreview,
+                lastMessageAt: event.lastMessageAt,
+                lastSenderId: event.lastSenderId,
+              };
+            }),
+          ),
+        );
+
+        if (event.deletedBy !== currentUserId) {
+          const conv = conversationsRef.current.find((c) => c.conversationId === event.conversationId);
+          if (conv && conv.unreadCount > 0) {
+            void refreshConversations();
+          }
+        }
+      } catch {
+        // Ignore malformed SSE payload.
+      }
+    });
+
     const unsubRead = subscribeStreamEvent("chat_read", (raw) => {
       try {
         const event = JSON.parse(raw) as MessageReadEvent;
@@ -652,6 +726,7 @@ function useMessagesState() {
     return () => {
       unsubMessage();
       unsubEdited();
+      unsubDeleted();
       unsubRead();
       unsubTyping();
       unsubReconnect();
@@ -692,6 +767,7 @@ function useMessagesState() {
       loadOlderMessages,
       sendMessage,
       editMessage,
+      deleteMessage,
       openSavedMessages,
       forwardMessage,
       saveMessageToSaved,
@@ -702,6 +778,7 @@ function useMessagesState() {
     [
       activeConversationId,
       conversations,
+      deleteMessage,
       editMessage,
       forwardMessage,
       loadOlderMessages,
@@ -755,6 +832,16 @@ function applyEditedMessage(items: ChatMessage[], updated: ChatMessage): ChatMes
     }
     return item;
   });
+}
+
+function applyDeletedMessage(items: ChatMessage[], deletedMessageId: number): ChatMessage[] {
+  return items
+    .filter((item) => item.messageId !== deletedMessageId)
+    .map((item) =>
+      item.replyTo && item.replyTo.messageId === deletedMessageId
+        ? { ...item, replyTo: null }
+        : item,
+    );
 }
 
 function mergeMessages(olderOrFresh: ChatMessage[], existing: ChatMessage[]): ChatMessage[] {
