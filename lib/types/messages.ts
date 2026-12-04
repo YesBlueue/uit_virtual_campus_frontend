@@ -1,5 +1,7 @@
 import type { AcademicGroup } from "@/lib/api/me";
 
+export type ConversationType = "DIRECT" | "SAVED";
+
 export type MessageContact = {
   userId: string;
   fullName: string | null;
@@ -8,12 +10,22 @@ export type MessageContact = {
   academicGroup: AcademicGroup | null;
 };
 
+export type ReplyPreview = {
+  messageId: number;
+  senderId: string;
+  senderName: string;
+  bodyPreview: string;
+};
+
 export type ChatMessage = {
   messageId: number;
   conversationId: number;
   senderId: string;
   body: string;
+  replyTo: ReplyPreview | null;
+  forwardedFromName: string | null;
   createdAt: string;
+  editedAt: string | null;
   /** Client-only optimistic state while a POST is in flight. */
   pending?: boolean;
   failed?: boolean;
@@ -28,7 +40,8 @@ export type MessagePage = {
 
 export type ConversationSummary = {
   conversationId: number;
-  peer: MessageContact;
+  type: ConversationType;
+  peer: MessageContact | null;
   lastMessagePreview: string | null;
   lastMessageAt: string | null;
   lastSenderId: string | null;

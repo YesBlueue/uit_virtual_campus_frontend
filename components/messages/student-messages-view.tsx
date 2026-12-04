@@ -1,22 +1,39 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, MessageSquarePlus, Search, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  Forward,
+  MessageSquarePlus,
+  Pencil,
+  Reply,
+  Search,
+  Send,
+  X,
+} from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { formatAcademicGroup } from "@/lib/academic-groups";
-import { searchMessageContacts } from "@/lib/api/messages";
 import { ApiError } from "@/lib/api/client";
+import { searchMessageContacts } from "@/lib/api/messages";
 import { mediaUrl } from "@/lib/media";
 import { useMessages } from "@/lib/messages";
 import { formatNotificationTime } from "@/lib/notifications";
-import type { ChatMessage, ConversationSummary, MessageContact } from "@/lib/types/messages";
+import type {
+  ChatMessage,
+  ConversationSummary,
+  MessageContact,
+  ReplyPreview,
+} from "@/lib/types/messages";
 import { cn } from "@/lib/utils";
 
 const MAX_MESSAGE_LENGTH = 2000;
+const MAX_FORWARD_TARGETS = 5;
 
 export function StudentMessagesView() {
   const { user } = useAuth();
@@ -30,6 +47,10 @@ export function StudentMessagesView() {
     setActiveConversationId,
     loadOlderMessages,
     sendMessage,
+    editMessage,
+    openSavedMessages,
+    forwardMessage,
+    saveMessageToSaved,
     sendTyping,
     startConversation,
   } = useMessages();
@@ -38,6 +59,14 @@ export function StudentMessagesView() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  const [replyingTo, setReplyingTo] = useState<ReplyPreview | null>(null);
+  const [editingMessage, setEditingMessage] = useState<ChatMessage | null>(null);
+  const [selectedBubbleId, setSelectedBubbleId] = useState<number | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
+
+  // New chat modal state
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [contactQuery, setContactQuery] = useState("");
   const [contacts, setContacts] = useState<MessageContact[]>([]);
@@ -45,7 +74,18 @@ export function StudentMessagesView() {
   const [contactError, setContactError] = useState<string | null>(null);
   const [startingUserId, setStartingUserId] = useState<string | null>(null);
 
+  // Forward modal state
+  const [forwardingMessage, setForwardingMessage] = useState<ChatMessage | null>(null);
+  const [forwardQuery, setForwardQuery] = useState("");
+  const [forwardContacts, setForwardContacts] = useState<MessageContact[]>([]);
+  const [loadingForwardContacts, setLoadingForwardContacts] = useState(false);
+  const [selectedForwardConvIds, setSelectedForwardConvIds] = useState<number[]>([]);
+  const [selectedForwardUserIds, setSelectedForwardUserIds] = useState<string[]>([]);
+  const [forwardError, setForwardError] = useState<string | null>(null);
+  const [forwarding, setForwarding] = useState(false);
+
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerWrapperRef = useRef<HTMLDivElement>(null);
   const prevScrollHeightRef = useRef<number | null>(null);
   const lastConvRef = useRef<number | null>(null);
   const lastCountRef = useRef<number>(0);
@@ -64,6 +104,23 @@ export function StudentMessagesView() {
     };
   }, [setActiveConversationId]);
 
+  useEffect(() => {
+    if (!statusNotice) return;
+    const timer = setTimeout(() => setStatusNotice(null), 2600);
+    return () => clearTimeout(timer);
+  }, [statusNotice]);
+
+  useEffect(() => {
+    if (highlightedMessageId === null) return;
+    const timer = setTimeout(() => setHighlightedMessageId(null), 1600);
+    return () => clearTimeout(timer);
+  }, [highlightedMessageId]);
+
+  const savedConversation = useMemo(
+    () => conversations.find((c) => c.type === "SAVED") ?? null,
+    [conversations],
+  );
+
   const activeConversation = useMemo(
     () => conversations.find((c) => c.conversationId === activeConversationId) ?? null,
     [activeConversationId, conversations],
@@ -71,20 +128,33 @@ export function StudentMessagesView() {
 
   const activeThread = activeConversationId !== null ? threads[activeConversationId] : undefined;
   const activeMessages = useMemo(() => activeThread?.items ?? [], [activeThread?.items]);
-  const isPeerTyping = activeConversationId !== null ? Boolean(typingByConversation[activeConversationId]) : false;
+  const isPeerTyping =
+    activeConversationId !== null &&
+    activeConversation?.type !== "SAVED" &&
+    Boolean(typingByConversation[activeConversationId]);
 
-  const filteredConversations = useMemo(() => {
+  const directConversations = useMemo(
+    () => conversations.filter((c) => c.type !== "SAVED"),
+    [conversations],
+  );
+
+  const filteredDirectConversations = useMemo(() => {
     const q = threadFilter.trim().toLowerCase();
-    if (!q) return conversations;
-    return conversations.filter((conv) => {
-      const name = conv.peer.fullName?.toLowerCase() ?? "";
-      const num = conv.peer.studentNumber?.toLowerCase() ?? "";
+    if (!q) return directConversations;
+    return directConversations.filter((conv) => {
+      const name = conv.peer?.fullName?.toLowerCase() ?? "";
+      const num = conv.peer?.studentNumber?.toLowerCase() ?? "";
       return name.includes(q) || num.includes(q);
     });
-  }, [conversations, threadFilter]);
+  }, [directConversations, threadFilter]);
+
+  const showSavedRowInSidebar = useMemo(() => {
+    const q = threadFilter.trim().toLowerCase();
+    return !q || "saved messages".includes(q);
+  }, [threadFilter]);
 
   const latestOutgoingMessageId = useMemo(() => {
-    if (!currentUserId) return null;
+    if (!currentUserId || activeConversation?.type === "SAVED") return null;
     for (let i = activeMessages.length - 1; i >= 0; i--) {
       const m = activeMessages[i];
       if (m.senderId === currentUserId && !m.pending && !m.failed) {
@@ -92,7 +162,7 @@ export function StudentMessagesView() {
       }
     }
     return null;
-  }, [activeMessages, currentUserId]);
+  }, [activeConversation?.type, activeMessages, currentUserId]);
 
   // Preserve scroll position when prepending older messages; scroll to bottom on new messages/switch.
   useEffect(() => {
@@ -119,7 +189,7 @@ export function StudentMessagesView() {
     lastCountRef.current = activeMessages.length;
   }, [activeConversationId, activeMessages.length]);
 
-  // Debounced contact search when modal is open.
+  // Debounced contact search for "New message" modal.
   useEffect(() => {
     if (!newChatOpen) return;
     let active = true;
@@ -147,24 +217,138 @@ export function StudentMessagesView() {
     };
   }, [contactQuery, newChatOpen]);
 
+  // Debounced contact search for "Forward" modal.
+  useEffect(() => {
+    if (!forwardingMessage) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoadingForwardContacts(true);
+      searchMessageContacts(forwardQuery)
+        .then((list) => {
+          if (active) setForwardContacts(list);
+        })
+        .catch(() => {
+          if (active) setForwardContacts([]);
+        })
+        .finally(() => {
+          if (active) setLoadingForwardContacts(false);
+        });
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [forwardQuery, forwardingMessage]);
+
+  const selectConversation = (conversationId: number | null) => {
+    setReplyingTo(null);
+    setEditingMessage(null);
+    setSelectedBubbleId(null);
+    setSendError(null);
+    setDraft("");
+    setActiveConversationId(conversationId);
+  };
+
+  const handleOpenSavedMessages = async () => {
+    try {
+      const saved = await openSavedMessages();
+      selectConversation(saved.conversationId);
+    } catch (err) {
+      setSendError(err instanceof ApiError ? err.message : "Could not open Saved Messages.");
+    }
+  };
+
   const handleDraftChange = (value: string) => {
     setDraft(value);
     if (sendError) setSendError(null);
-    if (activeConversationId !== null && value.trim().length > 0) {
+    if (!editingMessage && activeConversationId !== null && value.trim().length > 0) {
       sendTyping(activeConversationId);
     }
   };
 
-  const handleSend = async () => {
+  const handleStartReply = (message: ChatMessage) => {
+    if (message.pending || message.failed) return;
+    setEditingMessage(null);
+    setSelectedBubbleId(null);
+    setReplyingTo({
+      messageId: message.messageId,
+      senderId: message.senderId,
+      senderName: resolveSenderLabel(message.senderId, activeConversation, currentUserId, user?.fullName),
+      bodyPreview: buildSnippet(message.body),
+    });
+    composerWrapperRef.current?.querySelector("input")?.focus();
+  };
+
+  const handleStartEdit = (message: ChatMessage) => {
+    if (message.pending || message.failed || message.senderId !== currentUserId) return;
+    setReplyingTo(null);
+    setSelectedBubbleId(null);
+    setEditingMessage(message);
+    setDraft(message.body);
+    setSendError(null);
+    composerWrapperRef.current?.querySelector("input")?.focus();
+  };
+
+  const handleCancelComposerMode = () => {
+    if (editingMessage) {
+      setEditingMessage(null);
+      setDraft("");
+    }
+    if (replyingTo) {
+      setReplyingTo(null);
+    }
+    setSendError(null);
+  };
+
+  const handleSaveToSaved = async (message: ChatMessage) => {
+    if (activeConversationId === null || message.pending || message.failed) return;
+    setSelectedBubbleId(null);
+    try {
+      await saveMessageToSaved(activeConversationId, message.messageId);
+      setStatusNotice("Saved to Saved Messages");
+    } catch (err) {
+      setSendError(err instanceof ApiError ? err.message : "Could not save message.");
+    }
+  };
+
+  const handleOpenForward = (message: ChatMessage) => {
+    if (message.pending || message.failed) return;
+    setSelectedBubbleId(null);
+    setForwardingMessage(message);
+    setForwardQuery("");
+    setSelectedForwardConvIds([]);
+    setSelectedForwardUserIds([]);
+    setForwardError(null);
+  };
+
+  const handleSendOrSaveEdit = async () => {
     if (activeConversationId === null || sending) return;
     const trimmed = draft.trim();
     if (!trimmed || trimmed.length > MAX_MESSAGE_LENGTH) return;
 
-    setDraft("");
     setSendError(null);
     setSending(true);
+
+    if (editingMessage) {
+      const targetMessage = editingMessage;
+      try {
+        await editMessage(activeConversationId, targetMessage.messageId, trimmed);
+        setEditingMessage(null);
+        setDraft("");
+      } catch (err) {
+        setSendError(err instanceof ApiError ? err.message : "Failed to update message.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    const currentReply = replyingTo;
+    setDraft("");
+    setReplyingTo(null);
     try {
-      await sendMessage(activeConversationId, trimmed);
+      await sendMessage(activeConversationId, trimmed, currentReply);
       requestAnimationFrame(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -175,6 +359,18 @@ export function StudentMessagesView() {
     } finally {
       setSending(false);
     }
+  };
+
+  const handleJumpToMessage = (messageId: number) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const target = container.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
+    if (!target) {
+      setStatusNotice("Original message isn't loaded yet — load older messages to view it.");
+      return;
+    }
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMessageId(messageId);
   };
 
   const handleLoadOlder = async () => {
@@ -191,13 +387,91 @@ export function StudentMessagesView() {
       const conv = await startConversation(contact.userId);
       setNewChatOpen(false);
       setContactQuery("");
-      setActiveConversationId(conv.conversationId);
+      selectConversation(conv.conversationId);
     } catch (err) {
       setContactError(err instanceof ApiError ? err.message : "Could not start conversation.");
     } finally {
       setStartingUserId(null);
     }
   };
+
+  const totalForwardSelected = selectedForwardConvIds.length + selectedForwardUserIds.length;
+
+  const toggleForwardConversation = (conversationId: number) => {
+    setForwardError(null);
+    setSelectedForwardConvIds((prev) => {
+      if (prev.includes(conversationId)) {
+        return prev.filter((id) => id !== conversationId);
+      }
+      if (prev.length + selectedForwardUserIds.length >= MAX_FORWARD_TARGETS) {
+        setForwardError(`You can forward to at most ${MAX_FORWARD_TARGETS} chats at once.`);
+        return prev;
+      }
+      return [...prev, conversationId];
+    });
+  };
+
+  const toggleForwardUser = (userId: string) => {
+    setForwardError(null);
+    setSelectedForwardUserIds((prev) => {
+      if (prev.includes(userId)) {
+        return prev.filter((id) => id !== userId);
+      }
+      if (selectedForwardConvIds.length + prev.length >= MAX_FORWARD_TARGETS) {
+        setForwardError(`You can forward to at most ${MAX_FORWARD_TARGETS} chats at once.`);
+        return prev;
+      }
+      return [...prev, userId];
+    });
+  };
+
+  const handleConfirmForward = async () => {
+    if (!forwardingMessage || activeConversationId === null || forwarding || totalForwardSelected === 0) {
+      return;
+    }
+    setForwarding(true);
+    setForwardError(null);
+    try {
+      await forwardMessage({
+        sourceConversationId: activeConversationId,
+        sourceMessageId: forwardingMessage.messageId,
+        targetConversationIds: selectedForwardConvIds,
+        targetRecipientUserIds: selectedForwardUserIds,
+      });
+      setForwardingMessage(null);
+      setStatusNotice(
+        totalForwardSelected === 1 ? "Message forwarded" : `Forwarded to ${totalForwardSelected} chats`,
+      );
+    } catch (err) {
+      setForwardError(err instanceof ApiError ? err.message : "Failed to forward message.");
+    } finally {
+      setForwarding(false);
+    }
+  };
+
+  const forwardModalConversations = useMemo(() => {
+    const q = forwardQuery.trim().toLowerCase();
+    return conversations.filter((conv) => {
+      if (!q) return true;
+      if (conv.type === "SAVED") return "saved messages".includes(q);
+      const name = conv.peer?.fullName?.toLowerCase() ?? "";
+      const num = conv.peer?.studentNumber?.toLowerCase() ?? "";
+      return name.includes(q) || num.includes(q);
+    });
+  }, [conversations, forwardQuery]);
+
+  const existingPeerUserIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const conv of conversations) {
+      if (conv.peer) ids.add(conv.peer.userId);
+    }
+    return ids;
+  }, [conversations]);
+
+  const extraForwardContacts = useMemo(
+    () => forwardContacts.filter((c) => !existingPeerUserIds.has(c.userId)),
+    [existingPeerUserIds, forwardContacts],
+  );
 
   return (
     <div className="flex h-full border-t border-(--border-default) bg-gray-0">
@@ -231,30 +505,41 @@ export function StudentMessagesView() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {showSavedRowInSidebar && (
+            <SavedMessagesRow
+              conversation={savedConversation}
+              active={
+                savedConversation !== null &&
+                savedConversation.conversationId === activeConversationId
+              }
+              onSelect={() => void handleOpenSavedMessages()}
+            />
+          )}
+
           {loadingConversations ? (
             <div className="p-4 text-small text-muted">Loading conversations…</div>
-          ) : filteredConversations.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
+          ) : filteredDirectConversations.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
               <p className="text-body text-muted">
-                {conversations.length === 0
-                  ? "No messages yet. Start a 1-on-1 chat with a classmate."
+                {directConversations.length === 0
+                  ? "No student chats yet. Start a 1-on-1 chat with a classmate."
                   : "No conversations match that filter."}
               </p>
-              {conversations.length === 0 && (
+              {directConversations.length === 0 && (
                 <Button size="sm" onClick={() => setNewChatOpen(true)}>
                   Start a chat
                 </Button>
               )}
             </div>
           ) : (
-            filteredConversations.map((conv) => (
+            filteredDirectConversations.map((conv) => (
               <ConversationRow
                 key={conv.conversationId}
                 conversation={conv}
                 currentUserId={currentUserId}
                 active={conv.conversationId === activeConversationId}
                 isTyping={Boolean(typingByConversation[conv.conversationId])}
-                onSelect={() => setActiveConversationId(conv.conversationId)}
+                onSelect={() => selectConversation(conv.conversationId)}
               />
             ))
           )}
@@ -272,15 +557,24 @@ export function StudentMessagesView() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="text-h3 font-semibold text-heading">Student Messages</p>
             <p className="max-w-sm text-body text-muted">
-              Select a conversation on the left or start a new chat with any UIT student.
+              Select a conversation on the left, open Saved Messages, or start a new chat with any
+              UIT student.
             </p>
-            <Button
-              variant="secondary"
-              iconLeft={<MessageSquarePlus size={16} />}
-              onClick={() => setNewChatOpen(true)}
-            >
-              New chat
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                variant="secondary"
+                iconLeft={<Bookmark size={16} />}
+                onClick={() => void handleOpenSavedMessages()}
+              >
+                Saved Messages
+              </Button>
+              <Button
+                iconLeft={<MessageSquarePlus size={16} />}
+                onClick={() => setNewChatOpen(true)}
+              >
+                New chat
+              </Button>
+            </div>
           </div>
         ) : (
           <>
@@ -289,15 +583,19 @@ export function StudentMessagesView() {
               <button
                 type="button"
                 aria-label="Back to conversations"
-                onClick={() => setActiveConversationId(null)}
+                onClick={() => selectConversation(null)}
                 className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-ink hover:bg-gray-50 md:hidden"
               >
                 <ArrowLeft size={18} />
               </button>
-              <ContactAvatar contact={activeConversation.peer} />
+              {activeConversation.type === "SAVED" ? (
+                <SavedAvatar />
+              ) : (
+                <ContactAvatar contact={activeConversation.peer} />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-body font-semibold text-heading">
-                  {activeConversation.peer.fullName ?? activeConversation.peer.studentNumber ?? "UIT Student"}
+                  {getConversationTitle(activeConversation)}
                 </div>
                 <div
                   className={cn(
@@ -305,12 +603,19 @@ export function StudentMessagesView() {
                     isPeerTyping ? "font-medium text-brand-600" : "text-muted",
                   )}
                 >
-                  {isPeerTyping ? "Typing…" : formatPeerSubtitle(activeConversation.peer)}
+                  {activeConversation.type === "SAVED"
+                    ? "Your personal notes & saved messages"
+                    : isPeerTyping
+                      ? "Typing…"
+                      : formatPeerSubtitle(activeConversation.peer)}
                 </div>
               </div>
             </div>
 
-            <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6">
+            <div
+              ref={scrollRef}
+              className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 md:p-6"
+            >
               {activeThread?.hasMore && (
                 <div className="flex justify-center pb-2">
                   <Button
@@ -327,8 +632,10 @@ export function StudentMessagesView() {
               {activeThread?.loading && activeMessages.length === 0 ? (
                 <div className="m-auto text-body text-muted">Loading messages…</div>
               ) : activeMessages.length === 0 ? (
-                <div className="m-auto text-center text-body text-muted">
-                  Say hello to {activeConversation.peer.fullName ?? "your classmate"}!
+                <div className="m-auto max-w-sm text-center text-body text-muted">
+                  {activeConversation.type === "SAVED"
+                    ? "Write a personal note or save messages from any chat to keep them here."
+                    : `Say hello to ${activeConversation.peer?.fullName ?? "your classmate"}!`}
                 </div>
               ) : (
                 activeMessages.map((msg) => (
@@ -336,15 +643,32 @@ export function StudentMessagesView() {
                     key={msg.clientKey ?? msg.messageId}
                     message={msg}
                     own={msg.senderId === currentUserId}
+                    isSavedThread={activeConversation.type === "SAVED"}
+                    actionsOpen={selectedBubbleId === msg.messageId}
+                    highlighted={highlightedMessageId === msg.messageId}
                     seen={
                       msg.messageId === latestOutgoingMessageId &&
                       activeConversation.peerLastReadMessageId !== null &&
                       activeConversation.peerLastReadMessageId >= msg.messageId
                     }
+                    onToggleSelect={() =>
+                      setSelectedBubbleId((cur) => (cur === msg.messageId ? null : msg.messageId))
+                    }
+                    onReply={() => handleStartReply(msg)}
+                    onEdit={() => handleStartEdit(msg)}
+                    onSave={() => void handleSaveToSaved(msg)}
+                    onForward={() => handleOpenForward(msg)}
+                    onClickQuote={(targetId) => handleJumpToMessage(targetId)}
                   />
                 ))
               )}
             </div>
+
+            {statusNotice && (
+              <div className="px-4 pt-2">
+                <Alert tone="success">{statusNotice}</Alert>
+              </div>
+            )}
 
             {sendError && (
               <div className="px-4 pt-2">
@@ -352,31 +676,70 @@ export function StudentMessagesView() {
               </div>
             )}
 
-            <div className="flex shrink-0 items-center gap-2 border-t border-(--border-default) p-4">
+            {(replyingTo || editingMessage) && (
+              <div className="flex items-center gap-3 border-t border-(--border-default) bg-gray-50 px-4 py-2">
+                <div className="h-8 w-0.5 shrink-0 rounded-full bg-brand-500" />
+                {editingMessage ? (
+                  <Pencil size={15} className="shrink-0 text-brand-600" />
+                ) : (
+                  <Reply size={15} className="shrink-0 text-brand-600" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-small font-semibold text-brand-700">
+                    {editingMessage ? "Editing message" : `Replying to ${replyingTo?.senderName}`}
+                  </div>
+                  <div className="truncate text-small text-muted">
+                    {editingMessage ? editingMessage.body : replyingTo?.bodyPreview}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Cancel"
+                  onClick={handleCancelComposerMode}
+                  className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-control text-icon-muted hover:bg-gray-100 hover:text-ink"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            )}
+
+            <div ref={composerWrapperRef} className="flex shrink-0 items-center gap-2 border-t border-(--border-default) p-4">
               <Input
-                placeholder="Write a message"
+                placeholder={
+                  editingMessage
+                    ? "Edit your message"
+                    : activeConversation.type === "SAVED"
+                      ? "Write a note to yourself..."
+                      : "Write a message"
+                }
                 value={draft}
                 maxLength={MAX_MESSAGE_LENGTH}
                 onChange={(e) => handleDraftChange(e.target.value)}
                 onKeyDown={(e) => {
+                  if (e.key === "Escape" && (editingMessage || replyingTo)) {
+                    e.preventDefault();
+                    handleCancelComposerMode();
+                    return;
+                  }
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
-                    void handleSend();
+                    void handleSendOrSaveEdit();
                   }
                 }}
               />
               <Button
-                iconLeft={<Send size={16} />}
+                iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
                 disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
-                onClick={() => void handleSend()}
+                onClick={() => void handleSendOrSaveEdit()}
               >
-                Send
+                {editingMessage ? "Save" : "Send"}
               </Button>
             </div>
           </>
         )}
       </section>
 
+      {/* New message modal */}
       <Modal
         open={newChatOpen}
         title="New message"
@@ -427,7 +790,186 @@ export function StudentMessagesView() {
           </div>
         </div>
       </Modal>
+
+      {/* Forward message modal */}
+      <Modal
+        open={forwardingMessage !== null}
+        title="Forward message"
+        description={`Choose up to ${MAX_FORWARD_TARGETS} chats or students (${totalForwardSelected}/${MAX_FORWARD_TARGETS} selected).`}
+        onClose={() => {
+          setForwardingMessage(null);
+          setForwardQuery("");
+          setForwardError(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setForwardingMessage(null);
+                setForwardQuery("");
+                setForwardError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              iconLeft={<Forward size={15} />}
+              disabled={totalForwardSelected === 0 || forwarding}
+              onClick={() => void handleConfirmForward()}
+            >
+              {forwarding ? "Forwarding…" : "Forward"}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 pb-2">
+          {forwardingMessage && (
+            <div className="rounded-card border border-(--border-default) bg-gray-50 px-3 py-2 text-small text-ink">
+              <span className="font-medium text-muted">Message: </span>
+              <span className="line-clamp-2">{forwardingMessage.body}</span>
+            </div>
+          )}
+
+          <Input
+            aria-label="Search chats or students to forward to"
+            placeholder="Search chats or students..."
+            value={forwardQuery}
+            onChange={(e) => setForwardQuery(e.target.value)}
+            icon={<Search size={15} />}
+          />
+
+          {forwardError && <Alert tone="error">{forwardError}</Alert>}
+
+          <div className="max-h-64 divide-y divide-(--border-default) overflow-y-auto rounded-card border border-(--border-default)">
+            {!savedConversation && (!forwardQuery.trim() || "saved messages".includes(forwardQuery.trim().toLowerCase())) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const saved = await openSavedMessages();
+                    toggleForwardConversation(saved.conversationId);
+                  } catch {
+                    setForwardError("Could not initialize Saved Messages.");
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left hover:bg-gray-50"
+              >
+                <SavedAvatar size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-body font-medium text-heading">Saved Messages</div>
+                  <div className="truncate text-small text-muted">Save for yourself</div>
+                </div>
+              </button>
+            )}
+
+            {forwardModalConversations.map((conv) => {
+              const selected = selectedForwardConvIds.includes(conv.conversationId);
+              return (
+                <button
+                  key={`conv-${conv.conversationId}`}
+                  type="button"
+                  onClick={() => toggleForwardConversation(conv.conversationId)}
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left",
+                    selected ? "bg-brand-50" : "hover:bg-gray-50",
+                  )}
+                >
+                  {conv.type === "SAVED" ? (
+                    <SavedAvatar size="sm" />
+                  ) : (
+                    <ContactAvatar contact={conv.peer} />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-body font-medium text-heading">
+                      {getConversationTitle(conv)}
+                    </div>
+                    <div className="truncate text-small text-muted">
+                      {conv.type === "SAVED"
+                        ? "Personal notes & saved messages"
+                        : formatPeerSubtitle(conv.peer)}
+                    </div>
+                  </div>
+                  <SelectionCheck selected={selected} />
+                </button>
+              );
+            })}
+
+            {loadingForwardContacts ? (
+              <div className="p-3 text-center text-small text-muted">Searching students…</div>
+            ) : (
+              extraForwardContacts.map((contact) => {
+                const selected = selectedForwardUserIds.includes(contact.userId);
+                return (
+                  <button
+                    key={`user-${contact.userId}`}
+                    type="button"
+                    onClick={() => toggleForwardUser(contact.userId)}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left",
+                      selected ? "bg-brand-50" : "hover:bg-gray-50",
+                    )}
+                  >
+                    <ContactAvatar contact={contact} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-body font-medium text-heading">
+                        {contact.fullName ?? contact.studentNumber ?? "UIT Student"}
+                      </div>
+                      <div className="truncate text-small text-muted">
+                        {formatPeerSubtitle(contact)}
+                      </div>
+                    </div>
+                    <SelectionCheck selected={selected} />
+                  </button>
+                );
+              })
+            )}
+
+            {forwardModalConversations.length === 0 &&
+              extraForwardContacts.length === 0 &&
+              !loadingForwardContacts && (
+                <div className="p-4 text-center text-small text-muted">No matching chats or students.</div>
+              )}
+          </div>
+        </div>
+      </Modal>
     </div>
+  );
+}
+
+function SavedMessagesRow({
+  conversation,
+  active,
+  onSelect,
+}: {
+  conversation: ConversationSummary | null;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-3 border-b border-(--border-default) px-4 py-3 text-left transition-colors",
+        active ? "bg-brand-50" : "hover:bg-gray-50",
+      )}
+    >
+      <SavedAvatar />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-body font-medium text-heading">Saved Messages</span>
+          {conversation?.lastMessageAt && (
+            <span className="shrink-0 text-small text-muted">
+              {formatNotificationTime(conversation.lastMessageAt)}
+            </span>
+          )}
+        </div>
+        <div className="mt-0.5 truncate text-small text-muted">
+          {conversation?.lastMessagePreview ?? "Save messages or write notes"}
+        </div>
+      </div>
+    </button>
   );
 }
 
@@ -466,7 +1008,7 @@ function ConversationRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-body font-medium text-heading">
-            {peer.fullName ?? peer.studentNumber ?? "UIT Student"}
+            {getConversationTitle(conversation)}
           </span>
           {lastMessageAt && (
             <span className="shrink-0 text-small text-muted">
@@ -501,32 +1043,125 @@ function ConversationRow({
 function LiveMessageBubble({
   message,
   own,
+  isSavedThread,
+  actionsOpen,
+  highlighted,
   seen,
+  onToggleSelect,
+  onReply,
+  onEdit,
+  onSave,
+  onForward,
+  onClickQuote,
 }: {
   message: ChatMessage;
   own: boolean;
+  isSavedThread: boolean;
+  actionsOpen: boolean;
+  highlighted: boolean;
   seen: boolean;
+  onToggleSelect: () => void;
+  onReply: () => void;
+  onEdit: () => void;
+  onSave: () => void;
+  onForward: () => void;
+  onClickQuote: (targetMessageId: number) => void;
 }) {
+  const canAct = !message.pending && !message.failed;
   const timeText = message.pending
     ? "Sending…"
     : message.failed
       ? "Failed to send"
       : formatClockTime(message.createdAt);
 
+  const actionsBar = canAct ? (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-0.5 rounded-full border border-(--border-default) bg-gray-0 px-1 py-0.5 shadow-xs transition-opacity",
+        actionsOpen
+          ? "opacity-100"
+          : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+      )}
+    >
+      <ActionIconButton label="Reply" onClick={onReply}>
+        <Reply size={14} />
+      </ActionIconButton>
+      {own && (
+        <ActionIconButton label="Edit" onClick={onEdit}>
+          <Pencil size={14} />
+        </ActionIconButton>
+      )}
+      {!isSavedThread && (
+        <ActionIconButton label="Save to Saved Messages" onClick={onSave}>
+          <Bookmark size={14} />
+        </ActionIconButton>
+      )}
+      <ActionIconButton label="Forward" onClick={onForward}>
+        <Forward size={14} />
+      </ActionIconButton>
+    </div>
+  ) : null;
+
   return (
-    <div className={cn("flex flex-col gap-1", own ? "items-end" : "items-start")}>
-      <div
-        className={cn(
-          "max-w-[78%] rounded-card px-3.5 py-2 text-body whitespace-pre-wrap break-words md:max-w-[68%]",
-          own
-            ? "bg-brand-500 text-white"
-            : "border border-(--border-default) bg-gray-50 text-ink",
-          message.pending && "opacity-75",
-        )}
-      >
-        {message.body}
+    <div
+      data-message-id={message.messageId}
+      className={cn(
+        "group flex flex-col gap-1 rounded-card transition-shadow",
+        own ? "items-end" : "items-start",
+        highlighted && "ring-2 ring-brand-400 ring-offset-2",
+      )}
+    >
+      <div className={cn("flex max-w-full items-center gap-1.5", own ? "flex-row" : "flex-row-reverse")}>
+        {actionsBar}
+        <div
+          onClick={() => canAct && onToggleSelect()}
+          className={cn(
+            "max-w-[78vw] cursor-pointer rounded-card px-3.5 py-2 text-body whitespace-pre-wrap break-words md:max-w-[520px] md:cursor-default",
+            own
+              ? "bg-brand-500 text-white"
+              : "border border-(--border-default) bg-gray-50 text-ink",
+            message.pending && "opacity-75",
+          )}
+        >
+          {message.forwardedFromName && (
+            <div
+              className={cn(
+                "mb-1 flex items-center gap-1 text-[12px] font-medium",
+                own ? "text-white/85" : "text-brand-600",
+              )}
+            >
+              <Forward size={12} />
+              <span>Forwarded from {message.forwardedFromName}</span>
+            </div>
+          )}
+
+          {message.replyTo && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClickQuote(message.replyTo!.messageId);
+              }}
+              className={cn(
+                "mb-1.5 flex w-full cursor-pointer flex-col rounded-control border-l-2 px-2.5 py-1 text-left text-[12px]",
+                own
+                  ? "border-white/80 bg-white/15 text-white hover:bg-white/20"
+                  : "border-brand-500 bg-gray-100 text-ink hover:bg-gray-200/70",
+              )}
+            >
+              <span className="truncate font-semibold">{message.replyTo.senderName}</span>
+              <span className={cn("line-clamp-2", own ? "text-white/90" : "text-muted")}>
+                {message.replyTo.bodyPreview}
+              </span>
+            </button>
+          )}
+
+          <span>{message.body}</span>
+        </div>
       </div>
+
       <div className="flex items-center gap-1.5 text-small text-muted">
+        {message.editedAt && <span>Edited ·</span>}
         <span className={message.failed ? "text-error" : undefined}>{timeText}</span>
         {own && seen && <span>· Seen</span>}
       </div>
@@ -534,20 +1169,73 @@ function LiveMessageBubble({
   );
 }
 
-function ContactAvatar({ contact }: { contact: MessageContact }) {
-  const imageSrc = mediaUrl(contact.profileImage);
+function ActionIconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="grid size-7 cursor-pointer place-items-center rounded-full text-icon-muted hover:bg-gray-100 hover:text-ink"
+    >
+      {children}
+    </button>
+  );
+}
+
+function SelectionCheck({ selected }: { selected: boolean }) {
+  return (
+    <span
+      className={cn(
+        "grid size-5 shrink-0 place-items-center rounded-full border",
+        selected
+          ? "border-brand-500 bg-brand-500 text-white"
+          : "border-(--border-default) bg-gray-0",
+      )}
+    >
+      {selected && <Check size={12} />}
+    </span>
+  );
+}
+
+function SavedAvatar({ size = "md" }: { size?: "sm" | "md" }) {
+  return (
+    <div
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full bg-brand-500 text-white",
+        size === "sm" ? "size-8" : "size-9",
+      )}
+    >
+      <Bookmark size={size === "sm" ? 15 : 17} />
+    </div>
+  );
+}
+
+function ContactAvatar({ contact }: { contact: MessageContact | null }) {
+  const imageSrc = mediaUrl(contact?.profileImage);
   if (imageSrc) {
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={imageSrc}
-        alt={contact.fullName ?? "Student avatar"}
+        alt={contact?.fullName ?? "Student avatar"}
         className="size-9 shrink-0 rounded-full object-cover"
       />
     );
   }
   const initials =
-    (contact.fullName ?? contact.studentNumber ?? "U")
+    (contact?.fullName ?? contact?.studentNumber ?? "U")
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -561,12 +1249,35 @@ function ContactAvatar({ contact }: { contact: MessageContact }) {
   );
 }
 
-function formatPeerSubtitle(contact: MessageContact): string {
+function getConversationTitle(conversation: ConversationSummary): string {
+  if (conversation.type === "SAVED") return "Saved Messages";
+  return conversation.peer?.fullName ?? conversation.peer?.studentNumber ?? "UIT Student";
+}
+
+function formatPeerSubtitle(contact: MessageContact | null): string {
+  if (!contact) return "UIT Student";
   const parts = [
     contact.studentNumber,
     contact.academicGroup ? formatAcademicGroup(contact.academicGroup) : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : "UIT Student";
+}
+
+function resolveSenderLabel(
+  senderId: string,
+  conversation: ConversationSummary | null,
+  currentUserId: string | null,
+  currentUserName: string | null | undefined,
+): string {
+  if (senderId === currentUserId) {
+    return currentUserName?.trim() || "You";
+  }
+  return conversation?.peer?.fullName ?? conversation?.peer?.studentNumber ?? "UIT Student";
+}
+
+function buildSnippet(body: string): string {
+  const singleLine = body.replace(/\s+/g, " ").trim();
+  return singleLine.length <= 120 ? singleLine : `${singleLine.slice(0, 119)}…`;
 }
 
 function formatClockTime(iso: string): string {

@@ -23,6 +23,10 @@ export function getConversations(): Promise<ConversationSummary[]> {
   return apiFetch<ConversationSummary[]>("/api/messages/conversations", { method: "GET" });
 }
 
+export function getOrCreateSavedConversation(): Promise<ConversationSummary> {
+  return apiFetch<ConversationSummary>("/api/messages/saved", { method: "POST" });
+}
+
 export function createOrGetConversation(recipientUserId: string): Promise<ConversationSummary> {
   return apiFetch<ConversationSummary>("/api/messages/conversations", {
     method: "POST",
@@ -48,10 +52,40 @@ export function getConversationMessages(
   );
 }
 
-export function sendChatMessage(conversationId: number, body: string): Promise<ChatMessage> {
+export function sendChatMessage(
+  conversationId: number,
+  body: string,
+  replyToMessageId?: number | null,
+): Promise<ChatMessage> {
   return apiFetch<ChatMessage>(`/api/messages/conversations/${conversationId}/messages`, {
     method: "POST",
-    body: { body },
+    body: replyToMessageId ? { body, replyToMessageId } : { body },
+  });
+}
+
+export function editChatMessage(
+  conversationId: number,
+  messageId: number,
+  body: string,
+): Promise<ChatMessage> {
+  return apiFetch<ChatMessage>(
+    `/api/messages/conversations/${conversationId}/messages/${messageId}`,
+    {
+      method: "PATCH",
+      body: { body },
+    },
+  );
+}
+
+export function forwardChatMessage(payload: {
+  sourceConversationId: number;
+  sourceMessageId: number;
+  targetConversationIds?: number[];
+  targetRecipientUserIds?: string[];
+}): Promise<ChatMessage[]> {
+  return apiFetch<ChatMessage[]>("/api/messages/forward", {
+    method: "POST",
+    body: payload,
   });
 }
 

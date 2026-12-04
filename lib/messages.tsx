@@ -13,8 +13,11 @@ import {
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   createOrGetConversation,
+  editChatMessage,
+  forwardChatMessage,
   getConversationMessages,
   getConversations,
+  getOrCreateSavedConversation,
   markConversationRead,
   sendChatMessage,
   sendTypingIndicator,
@@ -25,6 +28,7 @@ import type {
   ConversationSummary,
   MessageReadEvent,
   MessageTypingEvent,
+  ReplyPreview,
 } from "@/lib/types/messages";
 
 const PAGE_SIZE = 40;
@@ -72,10 +76,15 @@ function useMessagesState() {
   const typingExpireTimersRef = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const typingThrottleRef = useRef(new Map<number, number>());
   const conversationsRef = useRef<ConversationSummary[]>([]);
+  const threadsRef = useRef<Record<number, ThreadMessagesState>>({});
 
   useEffect(() => {
     conversationsRef.current = conversations;
   }, [conversations]);
+
+  useEffect(() => {
+    threadsRef.current = threads;
+  }, [threads]);
 
   const clearTypingIndicator = useCallback((conversationId: number) => {
     const existing = typingExpireTimersRef.current.get(conversationId);
@@ -266,7 +275,7 @@ function useMessagesState() {
   }, []);
 
   const sendMessage = useCallback(
-    async (conversationId: number, rawBody: string) => {
+    async (conversationId: number, rawBody: string, replyTo?: ReplyPreview | null) => {
       if (!currentUserId) return;
       const body = rawBody.trim();
       if (!body) return;
@@ -278,7 +287,10 @@ function useMessagesState() {
         conversationId,
         senderId: currentUserId,
         body,
+        replyTo: replyTo ?? null,
+        forwardedFromName: null,
         createdAt: new Date().toISOString(),
+        editedAt: null,
         pending: true,
         clientKey,
       };
@@ -317,7 +329,7 @@ function useMessagesState() {
       );
 
       try {
-        const saved = await sendChatMessage(conversationId, body);
+        const saved = await sendChatMessage(conversationId, body, replyTo?.messageId);
         setThreads((prev) => {
           const existing = prev[conversationId];
           if (!existing) return prev;
@@ -364,7 +376,118 @@ function useMessagesState() {
     [currentUserId],
   );
 
+  const editMessage = useCallback(
+    async (conversationId: number, messageId: number, rawBody: string) => {
+      const body = rawBody.trim();
+      if (!body) return;
+      const updated = await editChatMessage(conversationId, messageId, body);
+      setThreads((prev) => {
+        const existing = prev[conversationId];
+        if (!existing) return prev;
+        return {
+          ...prev,
+          [conversationId]: {
+            ...existing,
+            items: applyEditedMessage(existing.items, updated),
+          },
+        };
+      });
+      const currentItems = threadsRef.current[conversationId]?.items ?? [];
+      const latestConfirmed = [...currentItems].reverse().find((m) => !m.pending && !m.failed);
+      if (!latestConfirmed || latestConfirmed.messageId === updated.messageId) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.conversationId === conversationId
+              ? { ...c, lastMessagePreview: buildPreview(updated.body) }
+              : c,
+          ),
+        );
+      }
+    },
+    [],
+  );
+
+  const openSavedMessages = useCallback(async (): Promise<ConversationSummary> => {
+    const existing = conversationsRef.current.find((c) => c.type === "SAVED");
+    if (existing) return existing;
+    const saved = await getOrCreateSavedConversation();
+    setConversations((prev) => {
+      if (prev.some((c) => c.conversationId === saved.conversationId)) {
+        return prev;
+      }
+      return sortConversations([saved, ...prev]);
+    });
+    return saved;
+  }, []);
+
+  const forwardMessage = useCallback(
+    async (payload: {
+      sourceConversationId: number;
+      sourceMessageId: number;
+      targetConversationIds?: number[];
+      targetRecipientUserIds?: string[];
+    }): Promise<ChatMessage[]> => {
+      const created = await forwardChatMessage(payload);
+      if (created.length === 0) return created;
+
+      setThreads((prev) => {
+        let next = prev;
+        for (const msg of created) {
+          const existing = next[msg.conversationId];
+          if (!existing) continue;
+          if (next === prev) next = { ...prev };
+          next[msg.conversationId] = {
+            ...existing,
+            items: upsertMessage(existing.items, msg),
+          };
+        }
+        return next;
+      });
+
+      const knownIds = new Set(conversationsRef.current.map((c) => c.conversationId));
+      const needsRefresh = created.some((m) => !knownIds.has(m.conversationId));
+      if (needsRefresh) {
+        void refreshConversations();
+      } else {
+        const latestByConv = new Map<number, ChatMessage>();
+        created.forEach((m) => latestByConv.set(m.conversationId, m));
+        setConversations((prev) =>
+          sortConversations(
+            prev.map((c) => {
+              const msg = latestByConv.get(c.conversationId);
+              if (!msg) return c;
+              return {
+                ...c,
+                lastMessagePreview: buildPreview(msg.body),
+                lastMessageAt: msg.createdAt,
+                lastSenderId: msg.senderId,
+              };
+            }),
+          ),
+        );
+      }
+
+      return created;
+    },
+    [refreshConversations],
+  );
+
+  const saveMessageToSaved = useCallback(
+    async (sourceConversationId: number, sourceMessageId: number): Promise<ConversationSummary> => {
+      const savedConv = await openSavedMessages();
+      await forwardMessage({
+        sourceConversationId,
+        sourceMessageId,
+        targetConversationIds: [savedConv.conversationId],
+      });
+      return savedConv;
+    },
+    [forwardMessage, openSavedMessages],
+  );
+
   const sendTyping = useCallback((conversationId: number) => {
+    const conv = conversationsRef.current.find((c) => c.conversationId === conversationId);
+    if (conv?.type === "SAVED") return;
     const now = Date.now();
     const lastSent = typingThrottleRef.current.get(conversationId) ?? 0;
     if (now - lastSent < TYPING_THROTTLE_MS) return;
@@ -444,6 +567,37 @@ function useMessagesState() {
       }
     });
 
+    const unsubEdited = subscribeStreamEvent("chat_message_edited", (raw) => {
+      try {
+        const updated = JSON.parse(raw) as ChatMessage;
+        setThreads((prev) => {
+          const existing = prev[updated.conversationId];
+          if (!existing) return prev;
+          return {
+            ...prev,
+            [updated.conversationId]: {
+              ...existing,
+              items: applyEditedMessage(existing.items, updated),
+            },
+          };
+        });
+
+        const items = threadsRef.current[updated.conversationId]?.items ?? [];
+        const latestConfirmed = [...items].reverse().find((m) => !m.pending && !m.failed);
+        if (!latestConfirmed || latestConfirmed.messageId === updated.messageId) {
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.conversationId === updated.conversationId
+                ? { ...c, lastMessagePreview: buildPreview(updated.body) }
+                : c,
+            ),
+          );
+        }
+      } catch {
+        // Ignore malformed SSE payload.
+      }
+    });
+
     const unsubRead = subscribeStreamEvent("chat_read", (raw) => {
       try {
         const event = JSON.parse(raw) as MessageReadEvent;
@@ -497,6 +651,7 @@ function useMessagesState() {
 
     return () => {
       unsubMessage();
+      unsubEdited();
       unsubRead();
       unsubTyping();
       unsubReconnect();
@@ -536,6 +691,10 @@ function useMessagesState() {
       setActiveConversationId,
       loadOlderMessages,
       sendMessage,
+      editMessage,
+      openSavedMessages,
+      forwardMessage,
+      saveMessageToSaved,
       sendTyping,
       startConversation,
       refreshConversations,
@@ -543,9 +702,13 @@ function useMessagesState() {
     [
       activeConversationId,
       conversations,
+      editMessage,
+      forwardMessage,
       loadOlderMessages,
       loadingConversations,
+      openSavedMessages,
       refreshConversations,
+      saveMessageToSaved,
       sendMessage,
       sendTyping,
       setActiveConversationId,
@@ -559,6 +722,7 @@ function useMessagesState() {
 
 function sortConversations(list: ConversationSummary[]): ConversationSummary[] {
   return [...list].sort((a, b) => {
+    if (a.type !== b.type) return a.type === "SAVED" ? -1 : 1;
     const tA = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
     const tB = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
     return tB - tA || b.conversationId - a.conversationId;
@@ -567,11 +731,29 @@ function sortConversations(list: ConversationSummary[]): ConversationSummary[] {
 
 function upsertMessage(items: ChatMessage[], incoming: ChatMessage): ChatMessage[] {
   if (items.some((item) => item.messageId === incoming.messageId)) {
-    return items;
+    return items.map((item) => (item.messageId === incoming.messageId ? incoming : item));
   }
   return [...items, incoming].sort((a, b) => {
     if (a.pending !== b.pending) return a.pending ? 1 : -1;
     return a.messageId - b.messageId;
+  });
+}
+
+function applyEditedMessage(items: ChatMessage[], updated: ChatMessage): ChatMessage[] {
+  return items.map((item) => {
+    if (item.messageId === updated.messageId) {
+      return updated;
+    }
+    if (item.replyTo && item.replyTo.messageId === updated.messageId) {
+      return {
+        ...item,
+        replyTo: {
+          ...item.replyTo,
+          bodyPreview: buildPreview(updated.body),
+        },
+      };
+    }
+    return item;
   });
 }
 
