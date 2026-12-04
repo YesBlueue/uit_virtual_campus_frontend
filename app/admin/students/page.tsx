@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { Check, Copy, RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ const columns: Column<Student>[] = [
             getInitials(s.fullName || s.email)
           )}
         </span>
-        <span className="min-w-0 font-medium break-words text-heading">{s.fullName || s.email}</span>
+        <CopyIdName name={s.fullName || s.email} userId={s.userId} />
       </span>
     ),
   },
@@ -106,7 +106,7 @@ export default function StudentsPage() {
       <PageHeader
         breadcrumb={["Admin", "Students"]}
         title="Students"
-        description="Students who have an account."
+        description="Students who have an account. Click a name to copy that student's user ID."
       />
 
       {error && (
@@ -170,6 +170,50 @@ export default function StudentsPage() {
         </>
       )}
     </div>
+  );
+}
+
+/** The student's name; clicking it copies their user ID (UUID) for use in admin tools and the database. */
+function CopyIdName({ name, userId }: { name: string; userId: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    if (state === "idle") return;
+    const timer = setTimeout(() => setState("idle"), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(userId);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+      <button
+        type="button"
+        onClick={copy}
+        title={`Copy user ID: ${userId}`}
+        aria-label={`${name}. Copy user ID`}
+        className="group flex min-w-0 cursor-pointer items-center gap-1.5 text-left font-medium break-words text-heading hover:text-brand-600"
+      >
+        {name}
+        <Copy size={14} className="shrink-0 text-icon-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
+      </button>
+      <span aria-live="polite" className="flex items-center gap-1 text-small">
+        {state === "copied" && (
+          <span className="flex items-center gap-1 text-success">
+            <Check size={14} />
+            ID copied
+          </span>
+        )}
+        {state === "failed" && <span className="text-error">Couldn&apos;t copy</span>}
+      </span>
+    </span>
   );
 }
 
