@@ -63,7 +63,16 @@ export default function ClubsPage() {
     };
   }, []);
 
-  const joinedClubIds = useMemo(() => new Set(myClubs.map((membership) => membership.clubId)), [myClubs]);
+  // Only real members count as joined; pending requests and past memberships don't.
+  const joinedClubIds = useMemo(
+    () => new Set(myClubs.filter((m) => m.membershipStatus === "ACTIVE").map((m) => m.clubId)),
+    [myClubs],
+  );
+  // The "My Clubs" strip shows clubs you're in and requests still waiting for an answer.
+  const currentClubs = useMemo(
+    () => myClubs.filter((m) => m.membershipStatus === "ACTIVE" || m.membershipStatus === "PENDING"),
+    [myClubs],
+  );
 
   const shown = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -123,11 +132,11 @@ export default function ClubsPage() {
         <div className="mb-3 text-small font-medium text-heading">My Clubs</div>
         {loading ? (
           <div className="skeleton h-6 w-48 rounded" />
-        ) : myClubs.length === 0 ? (
+        ) : currentClubs.length === 0 ? (
           <p className="text-body text-muted">You have not joined any clubs yet.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {myClubs.map((membership) => (
+            {currentClubs.map((membership) => (
               <Link
                 key={membership.clubId}
                 href={`/student/clubs/${membership.clubId}`}

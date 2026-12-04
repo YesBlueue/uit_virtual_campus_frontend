@@ -17,6 +17,8 @@ export function formatClubDate(value: string): string {
 
 export function membershipLabel(status: ClubMembershipStatus | null | undefined): string {
   if (status === "ACTIVE") return "Member";
+  if (status === "PENDING") return "Request pending";
+  if (status === "REJECTED") return "Request declined";
   if (status === "LEFT") return "Left";
   if (status === "SUSPENDED") return "Suspended";
   return "Not a member";
@@ -67,10 +69,20 @@ export function clubErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 400) return error.message || "Check the club details and try again.";
     if (error.status === 403) return "You are not allowed to manage this club.";
-    if (error.status === 404) return "The club or gallery item could not be found.";
+    if (error.status === 404) {
+      const message = error.message.toLowerCase();
+      if (message.includes("join request")) return "This join request no longer exists.";
+      if (message.includes("club membership")) return "This member is no longer in the club.";
+      return "The club or gallery item could not be found.";
+    }
     if (error.status === 409) {
       const message = error.message.toLowerCase();
       if (message.includes("already an active member")) return "You are already a member of this club.";
+      if (message.includes("already pending")) return "You have already asked to join this club.";
+      if (message.includes("already been answered")) return "This request has already been answered.";
+      // Answers to the leader's suspend / reinstate actions are already worded for people.
+      if (message.includes("cannot be suspended") || message.includes("can be suspended")) return error.message;
+      if (message.includes("can be reinstated")) return error.message;
       if (message.includes("suspended")) return "This membership is suspended and cannot be changed here.";
       if (message.includes("leader cannot leave")) return "Club leaders cannot leave the club they manage.";
       if (message.includes("already left")) return "You have already left this club.";

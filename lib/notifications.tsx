@@ -174,7 +174,11 @@ export function notificationHref(notification: Notification, role: "student" | "
       : "/student/reservations";
   }
   if (notification.entityType === "CLUB" && notification.entityId) {
-    return role === "admin" ? "/admin/clubs" : `/student/clubs/${notification.entityId}`;
+    if (role === "admin") return "/admin/clubs";
+    // A join request is for the leader to answer on their club management page.
+    return notification.type === "CLUB_JOIN_REQUESTED"
+      ? `/student/my-club?clubId=${notification.entityId}#join-requests`
+      : `/student/clubs/${notification.entityId}`;
   }
   if (notification.entityType === "EVENT" && notification.entityId) {
     return role === "admin" ? "/admin/events" : `/student/events/${notification.entityId}`;

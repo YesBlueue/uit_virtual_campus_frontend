@@ -41,6 +41,37 @@ export function getClubManageMembers(clubId: number): Promise<ClubMemberManageme
   });
 }
 
+/** Students waiting for the leader to approve or reject their request to join. */
+export function getClubJoinRequests(clubId: number): Promise<ClubMemberManagement[]> {
+  return apiFetch<ClubMemberManagement[]>(`/api/clubs/${clubId}/join-requests`, { method: "GET" });
+}
+
+export function approveClubJoinRequest(clubId: number, membershipId: number): Promise<ClubMemberManagement> {
+  return apiFetch<ClubMemberManagement>(`/api/clubs/${clubId}/join-requests/${membershipId}/approve`, {
+    method: "PATCH",
+  });
+}
+
+export function rejectClubJoinRequest(clubId: number, membershipId: number): Promise<ClubMemberManagement> {
+  return apiFetch<ClubMemberManagement>(`/api/clubs/${clubId}/join-requests/${membershipId}/reject`, {
+    method: "PATCH",
+  });
+}
+
+/** Takes an active member out of the club until the leader reinstates them. */
+export function suspendClubMember(clubId: number, membershipId: number): Promise<ClubMemberManagement> {
+  return apiFetch<ClubMemberManagement>(`/api/clubs/${clubId}/members/${membershipId}/suspend`, {
+    method: "PATCH",
+  });
+}
+
+export function reinstateClubMember(clubId: number, membershipId: number): Promise<ClubMemberManagement> {
+  return apiFetch<ClubMemberManagement>(`/api/clubs/${clubId}/members/${membershipId}/reinstate`, {
+    method: "PATCH",
+  });
+}
+
+/** Sends a request to join; the student is a member only once the leader approves it. */
 export function joinClub(clubId: number): Promise<MyClub> {
   return apiFetch<MyClub>(`/api/clubs/${clubId}/join`, { method: "POST" });
 }

@@ -120,7 +120,10 @@ export default function ClubProfilePage() {
           updated,
           ...current.filter((item) => item.clubId !== updated.clubId),
         ]);
-        setNotice({ tone: "success", text: "You joined this club." });
+        setNotice({
+          tone: "success",
+          text: "Request sent. You'll get a notification when the club leader approves or declines it.",
+        });
       })
       .catch((err) => setNotice({ tone: "error", text: clubErrorMessage(err) }))
       .finally(() => setActing(false));
@@ -140,7 +143,10 @@ export default function ClubProfilePage() {
         setMyClubs((current) =>
           current.map((item) => (item.clubId === updated.clubId ? updated : item)),
         );
-        setNotice({ tone: "info", text: "You left this club." });
+        setNotice({
+          tone: "info",
+          text: membership?.membershipStatus === "PENDING" ? "Your join request was cancelled." : "You left this club.",
+        });
       })
       .catch((err) => setNotice({ tone: "error", text: clubErrorMessage(err) }))
       .finally(() => setActing(false));
@@ -186,7 +192,16 @@ export default function ClubProfilePage() {
         breadcrumb={["Home", "Clubs", club.clubName]}
         title={club.clubName}
         meta={
-          <Badge tone={membership?.membershipStatus === "ACTIVE" ? "success" : "neutral"} dot>
+          <Badge
+            tone={
+              membership?.membershipStatus === "ACTIVE"
+                ? "success"
+                : membership?.membershipStatus === "PENDING"
+                  ? "warning"
+                  : "neutral"
+            }
+            dot
+          >
             {membershipLabel(membership?.membershipStatus)}
           </Badge>
         }
@@ -200,11 +215,19 @@ export default function ClubProfilePage() {
             <Button variant="secondary" disabled={acting} onClick={leave}>
               Leave club
             </Button>
+          ) : membership?.membershipStatus === "PENDING" ? (
+            <Button variant="secondary" disabled={acting} onClick={leave}>
+              Cancel request
+            </Button>
           ) : membership?.membershipStatus === "SUSPENDED" ? (
             <Button disabled>Suspended</Button>
           ) : (
             <Button disabled={acting} onClick={join}>
-              {membership?.membershipStatus === "LEFT" ? "Join again" : "Join club"}
+              {membership?.membershipStatus === "LEFT"
+                ? "Join again"
+                : membership?.membershipStatus === "REJECTED"
+                  ? "Ask again"
+                  : "Join club"}
             </Button>
           )
         }

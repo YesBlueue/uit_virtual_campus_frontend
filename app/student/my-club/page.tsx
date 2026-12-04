@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ImageIcon, Mail, Phone, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Ban, Check, ImageIcon, Mail, Phone, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -17,12 +17,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { ImageInput } from "@/components/ui/image-input";
 import {
   addClubGalleryItem,
+  approveClubJoinRequest,
   deleteClubGalleryItem,
   getClub,
   getClubGallery,
   getClubManageMembers,
   getClubMembers,
+  getClubJoinRequests,
   getMyClubs,
+  rejectClubJoinRequest,
+  reinstateClubMember,
+  suspendClubMember,
   updateClub,
 } from "@/lib/api/clubs";
 import { createEvent, deleteEvent, getEvents, updateEvent } from "@/lib/api/events";
@@ -31,6 +36,7 @@ import {
   cleanClubPayload,
   clubErrorMessage,
   formatClubDate,
+  membershipLabel,
   validateClubProfile,
   validateGalleryDraft,
 } from "@/lib/clubs";
@@ -66,6 +72,17 @@ type ManageMemberRow = Record<string, unknown> & {
   studentNumber: string;
   year: string;
   status: string;
+  member: ClubMemberManagement;
+};
+
+type JoinRequestRow = Record<string, unknown> & {
+  id: number;
+  name: string;
+  email: string;
+  studentNumber: string;
+  year: string;
+  requested: string;
+  request: ClubMemberManagement;
 };
 
 type ClubEventRow = Record<string, unknown> & {
@@ -104,6 +121,8 @@ export default function MyClubPage() {
   const [club, setClub] = useState<Club | null>(null);
   const [publicMembers, setPublicMembers] = useState<ClubMember[]>([]);
   const [manageMembers, setManageMembers] = useState<ClubMemberManagement[]>([]);
+  const [joinRequests, setJoinRequests] = useState<ClubMemberManagement[]>([]);
+  const [answeringId, setAnsweringId] = useState<number | null>(null);
   const [gallery, setGallery] = useState<ClubGalleryItem[]>([]);
   const [clubEvents, setClubEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,6 +160,7 @@ export default function MyClubPage() {
           setClub(null);
           setPublicMembers([]);
           setManageMembers([]);
+          setJoinRequests([]);
           setGallery([]);
           setClubEvents([]);
           setLoading(false);
@@ -153,7 +173,8 @@ export default function MyClubPage() {
           getClubManageMembers(selected.clubId),
           getClubGallery(selected.clubId),
           getEvents({ clubId: selected.clubId }),
-        ]).then(([clubData, publicMemberData, manageMemberData, galleryData, eventData]) => {
+          getClubJoinRequests(selected.clubId),
+        ]).then(([clubData, publicMemberData, manageMemberData, galleryData, eventData, requestData]) => {
           setClub(clubData);
           setProfileDraft({
             clubName: clubData.clubName,
@@ -166,6 +187,7 @@ export default function MyClubPage() {
           setManageMembers(manageMemberData);
           setGallery(galleryData);
           setClubEvents(eventData);
+          setJoinRequests(requestData);
         });
       })
       .catch((err) => {
@@ -190,13 +212,15 @@ export default function MyClubPage() {
         setOwnedClubs(leaders);
         if (!selected) return undefined;
 
-        const [clubData, publicMemberData, manageMemberData, galleryData, eventData] = await Promise.all([
-          getClub(selected.clubId),
-          getClubMembers(selected.clubId),
-          getClubManageMembers(selected.clubId),
-          getClubGallery(selected.clubId),
-          getEvents({ clubId: selected.clubId }),
-        ]);
+        const [clubData, publicMemberData, manageMemberData, galleryData, eventData, requestData] =
+          await Promise.all([
+            getClub(selected.clubId),
+            getClubMembers(selected.clubId),
+            getClubManageMembers(selected.clubId),
+            getClubGallery(selected.clubId),
+            getEvents({ clubId: selected.clubId }),
+            getClubJoinRequests(selected.clubId),
+          ]);
         if (!mounted) return undefined;
         setClub(clubData);
         setProfileDraft({
@@ -210,6 +234,7 @@ export default function MyClubPage() {
         setManageMembers(manageMemberData);
         setGallery(galleryData);
         setClubEvents(eventData);
+        setJoinRequests(requestData);
       } catch (err) {
         if (!mounted) return;
         setClub(null);
@@ -241,7 +266,87 @@ export default function MyClubPage() {
     studentNumber: member.studentNumber,
     year: member.year ? `Year ${member.year}` : "Not set",
     status: member.status,
+    member,
   }));
+
+  /** Suspends an active member or reinstates a suspended one; the student gets a notification. */
+  const changeMemberStatus = async (member: ClubMemberManagement, suspend: boolean) => {
+    if (!club) return;
+    if (suspend && !window.confirm(`Suspend ${member.fullName}? They stop being a member until you reinstate them.`)) {
+      return;
+    }
+    setAnsweringId(member.membershipId);
+    setNotice(null);
+    try {
+      if (suspend) {
+        await suspendClubMember(club.clubId, member.membershipId);
+      } else {
+        await reinstateClubMember(club.clubId, member.membershipId);
+      }
+      const [clubData, publicMemberData, manageMemberData] = await Promise.all([
+        getClub(club.clubId),
+        getClubMembers(club.clubId),
+        getClubManageMembers(club.clubId),
+      ]);
+      setClub(clubData);
+      setPublicMembers(publicMemberData);
+      setManageMembers(manageMemberData);
+      setNotice({
+        tone: "success",
+        text: suspend ? `${member.fullName} is suspended.` : `${member.fullName} is a member again.`,
+      });
+    } catch (err) {
+      setNotice({ tone: "error", text: clubErrorMessage(err) });
+      getClubManageMembers(club.clubId).then(setManageMembers).catch(() => undefined);
+    } finally {
+      setAnsweringId(null);
+    }
+  };
+  const joinRequestRows: JoinRequestRow[] = joinRequests.map((request) => ({
+    id: request.membershipId,
+    name: request.fullName,
+    email: request.email,
+    studentNumber: request.studentNumber,
+    year: request.year ? `Year ${request.year}` : "Not set",
+    requested: formatClubDate(request.joinedAt),
+    request,
+  }));
+
+  /** Approves or declines a join request; the student gets a notification either way. */
+  const answerJoinRequest = async (request: ClubMemberManagement, approve: boolean) => {
+    if (!club) return;
+    setAnsweringId(request.membershipId);
+    setNotice(null);
+    try {
+      if (approve) {
+        await approveClubJoinRequest(club.clubId, request.membershipId);
+      } else {
+        await rejectClubJoinRequest(club.clubId, request.membershipId);
+      }
+      setJoinRequests((current) => current.filter((item) => item.membershipId !== request.membershipId));
+      if (approve) {
+        const [clubData, publicMemberData, manageMemberData] = await Promise.all([
+          getClub(club.clubId),
+          getClubMembers(club.clubId),
+          getClubManageMembers(club.clubId),
+        ]);
+        setClub(clubData);
+        setPublicMembers(publicMemberData);
+        setManageMembers(manageMemberData);
+      }
+      setNotice({
+        tone: "success",
+        text: approve ? `${request.fullName} is now a member.` : `Request from ${request.fullName} declined.`,
+      });
+    } catch (err) {
+      setNotice({ tone: "error", text: clubErrorMessage(err) });
+      // The request may have been answered elsewhere; show the current list.
+      getClubJoinRequests(club.clubId).then(setJoinRequests).catch(() => undefined);
+    } finally {
+      setAnsweringId(null);
+    }
+  };
+
   const clubEventRows: ClubEventRow[] = clubEvents.map((event) => ({
     id: event.eventId,
     title: event.title,
@@ -615,6 +720,56 @@ export default function MyClubPage() {
             </div>
           </Card>
 
+          <div id="join-requests" className="scroll-mt-24">
+            <Card padding={0}>
+              <div className="p-6 pb-4">
+                <CardHeader
+                  title="Join requests"
+                  subtitle={joinRequests.length === 1 ? "1 waiting" : `${joinRequests.length} waiting`}
+                  className="mb-0"
+                />
+              </div>
+              <Table<JoinRequestRow>
+                bare
+                columns={[
+                  { key: "name", header: "Name" },
+                  { key: "email", header: "Email" },
+                  { key: "studentNumber", header: "Student No." },
+                  { key: "year", header: "Year" },
+                  { key: "requested", header: "Requested" },
+                  {
+                    key: "actions",
+                    header: "",
+                    align: "right",
+                    render: (row) => (
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          iconLeft={<Check size={16} />}
+                          disabled={answeringId !== null}
+                          onClick={() => answerJoinRequest(row.request, true)}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          iconLeft={<X size={16} />}
+                          disabled={answeringId !== null}
+                          onClick={() => answerJoinRequest(row.request, false)}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]}
+                rows={joinRequestRows}
+                empty="No pending requests."
+              />
+            </Card>
+          </div>
+
           <Card padding={0}>
             <div className="p-6 pb-4">
               <CardHeader title="Members" subtitle={`${publicMembers.length} active`} className="mb-0" />
@@ -633,7 +788,11 @@ export default function MyClubPage() {
 
           <Card padding={0}>
             <div className="p-6 pb-4">
-              <CardHeader title="Manage members" subtitle="Active memberships" className="mb-0" />
+              <CardHeader
+                title="Manage members"
+                subtitle="Suspend a member to take them out of the club, or reinstate them."
+                className="mb-0"
+              />
             </div>
             <Table<ManageMemberRow>
               bare
@@ -642,7 +801,44 @@ export default function MyClubPage() {
                 { key: "email", header: "Email" },
                 { key: "studentNumber", header: "Student No." },
                 { key: "year", header: "Year" },
-                { key: "status", header: "Status", align: "right" },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (row) => (
+                    <Badge tone={row.member.status === "SUSPENDED" ? "warning" : "success"}>
+                      {membershipLabel(row.member.status)}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "",
+                  align: "right",
+                  render: (row) =>
+                    row.member.userId === club.leaderId ? (
+                      <span className="text-small text-muted">Leader</span>
+                    ) : row.member.status === "SUSPENDED" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        iconLeft={<RotateCcw size={16} />}
+                        disabled={answeringId !== null}
+                        onClick={() => changeMemberStatus(row.member, false)}
+                      >
+                        Reinstate
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        iconLeft={<Ban size={16} />}
+                        disabled={answeringId !== null}
+                        onClick={() => changeMemberStatus(row.member, true)}
+                      >
+                        Suspend
+                      </Button>
+                    ),
+                },
               ]}
               rows={manageMemberRows}
               empty="No manageable members yet."

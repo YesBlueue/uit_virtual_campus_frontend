@@ -1,4 +1,5 @@
-export type ClubMembershipStatus = "ACTIVE" | "LEFT" | "SUSPENDED";
+/** PENDING: asked to join, waiting for the leader. REJECTED: the leader declined; the student may ask again. */
+export type ClubMembershipStatus = "PENDING" | "ACTIVE" | "LEFT" | "SUSPENDED" | "REJECTED";
 
 export interface Club {
   clubId: number;
