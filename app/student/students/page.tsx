@@ -5,7 +5,6 @@ import { RefreshCw, Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -123,7 +122,7 @@ export default function StudentDirectoryPage() {
 
       {!(error && !students) && (
         <>
-          <Card padding={16} className="mb-4">
+          <div className="mb-6">
             <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1.5fr]">
               <Field label="Search" htmlFor="directory-search">
                 <Input
@@ -155,7 +154,7 @@ export default function StudentDirectoryPage() {
                 />
               </Field>
             </div>
-          </Card>
+          </div>
 
           <p aria-live="polite" className="mb-2 min-h-5 text-small text-muted">
             {students && `${rows.length} of ${students.length} ${students.length === 1 ? "student" : "students"}`}

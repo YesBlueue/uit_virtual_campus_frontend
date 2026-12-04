@@ -157,7 +157,7 @@ export default function TimetablePage() {
           .join(" - ")}
       />
 
-      <Card padding={16} className="mb-4">
+      <div className="mb-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_220px_200px]">
           <Field label="Search">
             <Input
@@ -210,7 +210,7 @@ export default function TimetablePage() {
             </select>
           </Field>
         </div>
-      </Card>
+      </div>
 
       {loading ? (
         <Card className="space-y-3">

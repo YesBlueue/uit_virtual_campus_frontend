@@ -189,7 +189,7 @@ function SampleStudents({ message }: { message: string }) {
         description="Find classmates and other UIT students by name, year or class."
       />
       {/* Looks like the real page's filters; they do nothing for guests. */}
-      <Card padding={16} className="mb-4">
+      <div className="mb-6">
         <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1.5fr]">
           <Field label="Search" htmlFor="guest-student-search">
             <Input
@@ -207,7 +207,7 @@ function SampleStudents({ message }: { message: string }) {
             <Select id="guest-student-class" options={["All classes"]} defaultValue="All classes" />
           </Field>
         </div>
-      </Card>
+      </div>
       <GuestBlur message={message}>
         <Table<SampleStudent>
           columns={[
