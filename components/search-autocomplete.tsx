@@ -73,7 +73,11 @@ export function SearchAutocomplete({
         onBlur={() => setTimeout(() => setOpen(false), 120)}
       />
       {open && (
-        <ul className="absolute top-11 right-0 left-0 z-50 overflow-hidden rounded-card border border-(--border-default) bg-gray-0 py-1 shadow-sm">
+        <ul
+          // Keeps focus in the input, so dragging the list's scrollbar does not close it.
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute top-11 right-0 left-0 z-50 max-h-[min(24rem,60vh)] overflow-y-auto overscroll-contain rounded-card border border-(--border-default) bg-gray-0 py-1 shadow-sm"
+        >
           {loading && <li className="px-3 py-2 text-small text-muted">Loading rooms...</li>}
           {!loading && error && <li className="px-3 py-2 text-small text-error">{error}</li>}
           {!loading && !error && shown.length === 0 && (
