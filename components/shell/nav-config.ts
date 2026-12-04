@@ -5,6 +5,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Map,
+  MessageSquare,
   Shield,
   Users,
   type LucideIcon,
@@ -46,6 +47,7 @@ export const STUDENT_NAV: NavGroup[] = [
       { href: "/student/clubs", icon: Users, label: "Clubs" },
       { href: "/student/events", icon: CalendarClock, label: "Events" },
       { href: "/student/students", icon: GraduationCap, label: "Students" },
+      { href: "/student/messages", icon: MessageSquare, label: "Messages" },
     ],
   },
   {

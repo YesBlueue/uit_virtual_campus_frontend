@@ -41,6 +41,35 @@ function useNotificationState() {
   const [latestNotification, setLatestNotification] = useState<Notification | null>(null);
   const accessToken = session?.access_token;
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const eventListenersRef = useRef(new Map<string, Set<(data: string) => void>>());
+  const reconnectListenersRef = useRef(new Set<() => void>());
+  const hasConnectedOnceRef = useRef(false);
+
+  const subscribeStreamEvent = useCallback((eventName: string, listener: (data: string) => void) => {
+    const map = eventListenersRef.current;
+    let listeners = map.get(eventName);
+    if (!listeners) {
+      listeners = new Set();
+      map.set(eventName, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      const current = map.get(eventName);
+      if (!current) return;
+      current.delete(listener);
+      if (current.size === 0) {
+        map.delete(eventName);
+      }
+    };
+  }, []);
+
+  const subscribeStreamReconnect = useCallback((listener: () => void) => {
+    const listeners = reconnectListenersRef.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !accessToken || !user) {
@@ -77,14 +106,21 @@ function useNotificationState() {
   }, [accessToken, isAuthenticated, user]);
 
   useEffect(() => {
-    if (!isAuthenticated || !accessToken || !user) return;
+    if (!isAuthenticated || !accessToken || !user) {
+      hasConnectedOnceRef.current = false;
+      return;
+    }
 
     const controller = new AbortController();
     let stopped = false;
+    let reconnectAttempt = 0;
 
     const scheduleReconnect = () => {
       if (stopped) return;
-      reconnectTimer.current = setTimeout(connect, 2500);
+      const baseDelay = Math.min(30_000, 2_500 * 2 ** reconnectAttempt);
+      const jitter = Math.floor(Math.random() * 1_000);
+      reconnectAttempt = Math.min(reconnectAttempt + 1, 5);
+      reconnectTimer.current = setTimeout(connect, baseDelay + jitter);
     };
 
     const connect = async () => {
@@ -103,17 +139,31 @@ function useNotificationState() {
           return;
         }
 
+        reconnectAttempt = 0;
+        if (hasConnectedOnceRef.current) {
+          reconnectListenersRef.current.forEach((listener) => listener());
+        } else {
+          hasConnectedOnceRef.current = true;
+        }
+
         await readSseStream(response.body, (message) => {
-          if (message.event !== "notification") return;
-          try {
-            const notification = JSON.parse(message.data) as Notification;
-            setItems((current) => upsertNotification(current, notification));
-            setLatestNotification(notification);
-            if (!notification.isRead) {
-              setUnreadCount((count) => count + 1);
+          if (message.event === "notification") {
+            try {
+              const notification = JSON.parse(message.data) as Notification;
+              setItems((current) => upsertNotification(current, notification));
+              setLatestNotification(notification);
+              if (!notification.isRead) {
+                setUnreadCount((count) => count + 1);
+              }
+            } catch {
+              // Ignore malformed stream events; the persisted list remains authoritative.
             }
-          } catch {
-            // Ignore malformed stream events; the persisted list remains authoritative.
+            return;
+          }
+
+          const listeners = eventListenersRef.current.get(message.event);
+          if (listeners) {
+            listeners.forEach((listener) => listener(message.data));
           }
         });
         scheduleReconnect();
@@ -162,8 +212,19 @@ function useNotificationState() {
       latestNotification,
       markRead,
       markAllRead,
+      subscribeStreamEvent,
+      subscribeStreamReconnect,
     }),
-    [items, latestNotification, loading, markAllRead, markRead, unreadCount],
+    [
+      items,
+      latestNotification,
+      loading,
+      markAllRead,
+      markRead,
+      subscribeStreamEvent,
+      subscribeStreamReconnect,
+      unreadCount,
+    ],
   );
 }
 

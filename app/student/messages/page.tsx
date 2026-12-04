@@ -1,6 +1,5 @@
-import { ThreadView } from "@/components/messages/thread-view";
-import { messageLog, threads } from "@/lib/data";
+import { StudentMessagesView } from "@/components/messages/student-messages-view";
 
 export default function MessagesPage() {
-  return <ThreadView threads={threads} initialLog={messageLog} contactLabel="verified student" />;
+  return <StudentMessagesView />;
 }

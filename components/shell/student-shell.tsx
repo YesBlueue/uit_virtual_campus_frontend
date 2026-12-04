@@ -14,12 +14,15 @@ import { GuestLockedPage, isGuestPage } from "@/components/guest/guest-access";
 import { getMyClubs } from "@/lib/api/clubs";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import { NotificationsProvider, useNotifications } from "@/lib/notifications";
+import { MessagesProvider, useMessages } from "@/lib/messages";
 import type { MyClub } from "@/lib/types/clubs";
 
 export function StudentShell({ children }: { children: ReactNode }) {
   return (
     <NotificationsProvider>
-      <StudentShellContent>{children}</StudentShellContent>
+      <MessagesProvider>
+        <StudentShellContent>{children}</StudentShellContent>
+      </MessagesProvider>
     </NotificationsProvider>
   );
 }
@@ -35,6 +38,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
   const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   const [managedClubs, setManagedClubs] = useState<MyClub[]>([]);
   const notifications = useNotifications();
+  const messages = useMessages();
 
   const fullBleed = pathname === "/student/messages";
   const initials = isGuest ? "G" : getInitials(user?.fullName ?? user?.email ?? "UIT User");
@@ -89,7 +93,9 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         userInitials={initials}
         userImage={user?.profileImage}
         notifications={notifications.unreadCount}
+        messages={isGuest ? 0 : messages.totalUnreadCount}
         collapsed={collapsed}
+        onMessages={isGuest ? undefined : () => router.push("/student/messages")}
         onNotifications={isGuest ? undefined : () => toggle("notifications")}
         onProfile={() => toggle("profile")}
         onMenu={() => setMobileNavOpen(true)}
