@@ -23,7 +23,10 @@ export function EventCard({ event }: { event: Event }) {
         <div className="mb-2">
           <Badge tone={event.clubId ? "brand" : "info"}>{eventContextLabel(event)}</Badge>
         </div>
-        <h3 className="text-h3 font-semibold text-heading">{event.title}</h3>
+        {/* One line keeps every card the same height; the full title shows on hover. */}
+        <h3 title={event.title} className="truncate text-h3 font-semibold text-heading">
+          {event.title}
+        </h3>
         <div className="mt-2 flex items-start gap-2 text-small text-muted">
           <CalendarClock size={14} className="mt-0.5 shrink-0 text-icon-muted" />
           <span>{formatEventDateTimeRange(event)}</span>
