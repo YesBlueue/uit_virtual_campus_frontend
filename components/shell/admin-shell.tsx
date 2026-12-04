@@ -80,6 +80,7 @@ function AdminShellContent({ children }: { children: ReactNode }) {
     <div className="relative flex h-screen flex-col bg-gray-0">
       <Topbar
         userInitials={initials}
+        userImage={user?.profileImage}
         notifications={notifications.unreadCount}
         collapsed={collapsed}
         onNotifications={() => toggle("notifications")}

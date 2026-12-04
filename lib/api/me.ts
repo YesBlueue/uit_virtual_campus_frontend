@@ -48,6 +48,19 @@ export interface StudentOnboardingRequest {
   electiveCourseOfferingId?: number | null;
 }
 
+/** A student's own edit of their profile. The university email can't be changed. */
+export interface StudentProfileUpdateRequest {
+  fullName: string;
+  studentNumber: string;
+  academicGroupId: number;
+  phone: string | null;
+  profileImage: string | null;
+}
+
+export function updateStudentProfile(request: StudentProfileUpdateRequest): Promise<CurrentUser> {
+  return apiFetch<CurrentUser>("/api/me/student-profile", { method: "PUT", body: { ...request } });
+}
+
 export function getCurrentUser(accessToken?: string): Promise<CurrentUser> {
   // Give up after 90 s (a sleeping server wakes in under a minute) so sign-in
   // shows an error instead of spinning forever on a stalled connection.

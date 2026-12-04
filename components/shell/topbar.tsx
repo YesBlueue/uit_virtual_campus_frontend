@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Bell, Menu, MessageSquare } from "lucide-react";
 import { Logo } from "./logo";
+import { mediaUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 function IconButton({
@@ -36,6 +37,7 @@ function IconButton({
 
 export function Topbar({
   userInitials,
+  userImage,
   notifications,
   messages,
   search,
@@ -46,6 +48,8 @@ export function Topbar({
   onMenu,
 }: {
   userInitials: string;
+  /** Profile photo; the initials show when there is none. */
+  userImage?: string | null;
   notifications?: number;
   messages?: number;
   search?: ReactNode;
@@ -99,9 +103,14 @@ export function Topbar({
             aria-label="Open profile menu"
             onClick={onProfile}
             data-popover-trigger
-            className="ml-1 grid size-9 cursor-pointer md:ml-2 place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
+            className="ml-1 grid size-9 cursor-pointer overflow-hidden md:ml-2 place-items-center rounded-full bg-brand-500 text-small font-medium text-white"
           >
-            {userInitials}
+            {userImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={mediaUrl(userImage)} alt="" className="size-full object-cover" />
+            ) : (
+              userInitials
+            )}
           </button>
         </div>
       </div>
