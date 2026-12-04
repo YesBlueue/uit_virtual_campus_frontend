@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { Table } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageInput } from "@/components/ui/image-input";
@@ -134,6 +135,8 @@ export default function MyClubPage() {
   const [deletingGalleryId, setDeletingGalleryId] = useState<number | null>(null);
   const [deletingEventId, setDeletingEventId] = useState<number | null>(null);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
+  const [eventFormOpen, setEventFormOpen] = useState(false);
+  const [eventFormError, setEventFormError] = useState<string | null>(null);
   const [profileDraft, setProfileDraft] = useState({
     clubName: "",
     description: "",
@@ -435,6 +438,13 @@ export default function MyClubPage() {
   const startEventCreate = () => {
     setEditingEvent(null);
     setEventDraft(emptyEventDraft);
+    setEventFormError(null);
+    setEventFormOpen(true);
+  };
+
+  const closeEventForm = () => {
+    setEventFormOpen(false);
+    setEventFormError(null);
   };
 
   const startEventEdit = (event: Event) => {
@@ -447,17 +457,20 @@ export default function MyClubPage() {
       location: event.location ?? "",
       imageUrl: event.imageUrl ?? "",
     });
+    setEventFormError(null);
+    setEventFormOpen(true);
   };
 
   const saveEvent = () => {
     if (!club) return;
     const validation = validateEventDraft(eventDraft);
     if (validation) {
-      setNotice({ tone: "error", text: validation });
+      setEventFormError(validation);
       return;
     }
 
     setEventSaving(true);
+    setEventFormError(null);
     const payload = cleanEventDraft(eventDraft);
     const request = {
       title: payload.title,
@@ -479,9 +492,10 @@ export default function MyClubPage() {
         });
         setEditingEvent(null);
         setEventDraft(emptyEventDraft);
+        setEventFormOpen(false);
         setNotice({ tone: "success", text: editingEvent ? "Event updated." : "Event created." });
       })
-      .catch((err) => setNotice({ tone: "error", text: eventErrorMessage(err) }))
+      .catch((err) => setEventFormError(eventErrorMessage(err)))
       .finally(() => setEventSaving(false));
   };
 
@@ -667,17 +681,24 @@ export default function MyClubPage() {
             />
           </Card>
 
-          <Card>
-            <CardHeader
-              title={editingEvent ? "Edit event" : "Create event"}
-              subtitle="Club association is fixed to this club."
-              action={
-                <Button size="sm" iconLeft={<Save size={16} />} disabled={eventSaving} onClick={saveEvent}>
+          <Modal
+            open={eventFormOpen}
+            title={editingEvent ? "Edit event" : "Create event"}
+            description={`This event belongs to ${club.clubName}.`}
+            onClose={closeEventForm}
+            footer={
+              <>
+                <Button variant="secondary" onClick={closeEventForm}>
+                  Cancel
+                </Button>
+                <Button disabled={eventSaving} onClick={saveEvent}>
                   {editingEvent ? "Save" : "Create"}
                 </Button>
-              }
-            />
-            <div className="grid gap-4">
+              </>
+            }
+          >
+            <div className="grid gap-4 pb-2">
+              {eventFormError && <Alert tone="error">{eventFormError}</Alert>}
               <Field label="Title" required>
                 <Input
                   value={eventDraft.title}
@@ -718,7 +739,7 @@ export default function MyClubPage() {
                 />
               </Field>
             </div>
-          </Card>
+          </Modal>
 
           <div id="join-requests" className="scroll-mt-24">
             <Card padding={0}>
