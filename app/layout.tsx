@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full">
         <AuthProvider>{children}</AuthProvider>
+        <Analytics />
       </body>
     </html>
   );
