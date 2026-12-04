@@ -785,7 +785,7 @@ export function StudentMessagesView() {
                   onClose={() => setEmojiPickerOpen(false)}
                 />
               )}
-              <div className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-full border border-(--border-default) bg-gray-0 px-2 focus-within:border-brand-500 md:h-9 md:rounded-control">
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-1 rounded-full border border-(--border-default) bg-gray-0 px-2 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/20 md:h-9 md:rounded-control">
                 <button
                   type="button"
                   data-emoji-toggle
@@ -825,7 +825,7 @@ export function StudentMessagesView() {
                       void handleSendOrSaveEdit();
                     }
                   }}
-                  className="h-full min-w-0 flex-1 bg-transparent pr-2 text-body text-heading outline-none placeholder:text-muted"
+                  className="h-full min-w-0 flex-1 bg-transparent pr-2 text-body text-heading outline-none! placeholder:text-muted focus:outline-none! focus-visible:outline-none!"
                 />
               </div>
               <button
@@ -840,17 +840,18 @@ export function StudentMessagesView() {
               >
                 {editingMessage ? <Check size={18} /> : <Send size={18} />}
               </button>
-              <Button
-                className="hidden md:inline-flex"
-                iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
-                disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
-                onClick={() => {
-                  setEmojiPickerOpen(false);
-                  void handleSendOrSaveEdit();
-                }}
-              >
-                {editingMessage ? "Save" : "Send"}
-              </Button>
+              <div className="hidden shrink-0 md:block">
+                <Button
+                  iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
+                  disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
+                  onClick={() => {
+                    setEmojiPickerOpen(false);
+                    void handleSendOrSaveEdit();
+                  }}
+                >
+                  {editingMessage ? "Save" : "Send"}
+                </Button>
+              </div>
             </div>
           </>
         )}

@@ -212,7 +212,7 @@ export function EmojiPicker({
       className="absolute bottom-full left-3 z-40 mb-2 w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-(--border-default) bg-gray-0 shadow-lg md:left-4"
     >
       <div className="border-b border-(--border-default) p-2">
-        <div className="flex items-center gap-2 rounded-control border border-(--border-default) bg-gray-50 px-2.5 py-1.5">
+        <div className="flex items-center gap-2 rounded-control border border-(--border-default) bg-gray-50 px-2.5 py-1.5 focus-within:border-brand-500">
           <Search size={14} className="shrink-0 text-icon-muted" />
           <input
             type="text"
@@ -220,7 +220,7 @@ export function EmojiPicker({
             placeholder="Search emojis..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-small text-heading outline-none placeholder:text-muted"
+            className="w-full bg-transparent text-small text-heading outline-none! placeholder:text-muted focus:outline-none! focus-visible:outline-none!"
           />
         </div>
       </div>
