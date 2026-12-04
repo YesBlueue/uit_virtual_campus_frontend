@@ -17,6 +17,20 @@ export type Student = {
   academicGroup: AcademicGroup | null;
 };
 
+/** A fellow student as students see them: no phone number or account id. */
+export type DirectoryStudent = {
+  email: string;
+  fullName: string;
+  profileImage: string | null;
+  studentNumber: string | null;
+  year: number | null;
+  academicGroup: AcademicGroup | null;
+};
+
+export function getStudentDirectory(): Promise<DirectoryStudent[]> {
+  return apiFetch<DirectoryStudent[]>("/api/students/directory", { method: "GET" });
+}
+
 export function getStudents(): Promise<Student[]> {
   return apiFetch<Student[]>("/api/students", { method: "GET" });
 }

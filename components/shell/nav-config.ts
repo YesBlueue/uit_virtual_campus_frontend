@@ -43,6 +43,7 @@ export const STUDENT_NAV: NavGroup[] = [
     items: [
       { href: "/student/clubs", icon: Users, label: "Clubs" },
       { href: "/student/events", icon: CalendarClock, label: "Events" },
+      { href: "/student/students", icon: GraduationCap, label: "Students" },
     ],
   },
   {
