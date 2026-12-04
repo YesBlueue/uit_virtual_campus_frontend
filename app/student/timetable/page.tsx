@@ -46,7 +46,9 @@ export default function TimetablePage() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
+  // Guests have no class of their own, so nothing loads until they pick one.
+  const guestWithoutClass = isGuest && !groupFilter;
   const academicGroup = user?.studentProfile?.academicGroup;
 
   useEffect(() => {
@@ -67,10 +69,11 @@ export default function TimetablePage() {
   const activeSemester = useMemo(() => findActiveSemester(semesters), [semesters]);
 
   const fetchSchedules = useCallback(() => {
-    return groupFilter
-      ? getSchedules({ academicGroupId: Number(groupFilter), semesterId: activeSemester?.semesterId })
-      : getMyTimetable();
-  }, [groupFilter, activeSemester]);
+    if (groupFilter) {
+      return getSchedules({ academicGroupId: Number(groupFilter), semesterId: activeSemester?.semesterId });
+    }
+    return isGuest ? Promise.resolve([]) : getMyTimetable();
+  }, [groupFilter, activeSemester, isGuest]);
 
   const loadTimetable = useCallback(() => {
     setLoading(true);
@@ -145,7 +148,7 @@ export default function TimetablePage() {
       <PageHeader
         breadcrumb={["Home", "Timetable"]}
         title="Timetable"
-        description={[
+        description={guestWithoutClass ? "Choose a year and class to see its timetable." : [
           semesterName,
           formatAcademicGroup(viewedGroup),
           `${classesToday} ${classesToday === 1 ? "class" : "classes"} today`,
@@ -170,7 +173,7 @@ export default function TimetablePage() {
               value={groupFilter}
               onChange={(event) => setGroupFilter(event.target.value)}
             >
-              <option value="">My timetable</option>
+              <option value="">{isGuest ? "Choose a class" : "My timetable"}</option>
               {academicGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>
                   {formatAcademicGroup(group)}
@@ -231,7 +234,9 @@ export default function TimetablePage() {
       ) : schedules.length === 0 ? (
         <Card>
           <div className="text-body font-medium text-heading">
-            No timetable is available for the current term.
+            {guestWithoutClass
+              ? "Choose a year and class above to see its timetable."
+              : "No timetable is available for the current term."}
           </div>
         </Card>
       ) : (

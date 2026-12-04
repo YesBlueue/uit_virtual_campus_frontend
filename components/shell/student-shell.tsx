@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogIn, LogOut, UserPlus } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
@@ -10,6 +10,7 @@ import { ProfileMenu } from "./profile-menu";
 import { NotificationMenu } from "./notification-menu";
 import { STUDENT_NAV } from "./nav-config";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
+import { GuestBanner, GuestLockedPage, isGuestPage } from "@/components/guest/guest-access";
 import { getMyClubs } from "@/lib/api/clubs";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import { NotificationsProvider, useNotifications } from "@/lib/notifications";
@@ -26,7 +27,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
 function StudentShellContent({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, logout, isGuest } = useAuth();
   const [menu, setMenu] = useState<"profile" | "notifications" | null>(null);
   const toggle = (m: "profile" | "notifications") => setMenu((cur) => (cur === m ? null : m));
   const [collapsed, setCollapsed] = useState(false);
@@ -36,13 +37,14 @@ function StudentShellContent({ children }: { children: ReactNode }) {
   const notifications = useNotifications();
 
   const fullBleed = pathname === "/student/messages";
-  const initials = getInitials(user?.fullName ?? user?.email ?? "UIT User");
+  const initials = isGuest ? "G" : getInitials(user?.fullName ?? user?.email ?? "UIT User");
   const roleLabel = user?.roles.includes("CLUB_LEADER") ? "Club Leader" : "Student";
   const profileLabel = user?.studentProfile
     ? `${roleLabel} - ${formatAcademicGroup(user.studentProfile.academicGroup)}`
     : roleLabel;
 
   useEffect(() => {
+    if (isGuest) return;
     let mounted = true;
 
     getMyClubs()
@@ -58,11 +60,19 @@ function StudentShellContent({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isGuest]);
 
   const navGroups = useMemo(
     () =>
-      STUDENT_NAV.filter((group) => group.section !== "My Club" || managedClubs.length > 0).map((group) =>
+      isGuest
+        ? // Guests see what an account offers: booking rooms and the student list are locked.
+          STUDENT_NAV.filter((group) => group.section !== "My Club").map((group) => ({
+            ...group,
+            items: group.items.map((item) =>
+              isGuestPage(item.href) ? item : { ...item, locked: true },
+            ),
+          }))
+        : STUDENT_NAV.filter((group) => group.section !== "My Club" || managedClubs.length > 0).map((group) =>
         group.section === "My Club" && managedClubs[0]
           ? {
               ...group,
@@ -70,7 +80,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
             }
           : group,
       ),
-    [managedClubs],
+    [isGuest, managedClubs],
   );
 
   return (
@@ -80,7 +90,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         userImage={user?.profileImage}
         notifications={notifications.unreadCount}
         collapsed={collapsed}
-        onNotifications={() => toggle("notifications")}
+        onNotifications={isGuest ? undefined : () => toggle("notifications")}
         onProfile={() => toggle("profile")}
         onMenu={() => setMobileNavOpen(true)}
         search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}
@@ -94,7 +104,18 @@ function StudentShellContent({ children }: { children: ReactNode }) {
           onClose={() => setMenu(null)}
         />
       )}
-      {menu === "profile" && (
+      {menu === "profile" && isGuest && (
+        <ProfileMenu
+          name="Guest"
+          role="Browsing without an account"
+          onClose={() => setMenu(null)}
+          actions={[
+            { icon: LogIn, label: "Sign in", onClick: () => router.push("/login") },
+            { icon: UserPlus, label: "Sign up", onClick: () => router.push("/signup") },
+          ]}
+        />
+      )}
+      {menu === "profile" && !isGuest && (
         <ProfileMenu
           name={user?.fullName ?? user?.email ?? "UIT User"}
           role={profileLabel}
@@ -113,7 +134,8 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         />
         <main className={`min-w-0 flex-1 ${fullBleed ? "overflow-hidden" : "overflow-auto"}`}>
           <div className={fullBleed ? "h-full" : "mx-auto max-w-(--content-max) p-4 md:p-6"}>
-            {children}
+            {isGuest && <GuestBanner />}
+            {isGuest && !isGuestPage(pathname) ? <GuestLockedPage pathname={pathname} /> : children}
           </div>
         </main>
       </div>

@@ -11,24 +11,32 @@ import { hasAnyAppRole } from "@/lib/auth/routing";
 
 export function RouteGuard({
   allowedRoles,
+  allowGuest = false,
   children,
 }: {
   allowedRoles: AppRole[];
+  /** Let "Use as Guest" visitors in; each page decides what they can see. */
+  allowGuest?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading, isAuthenticated, bootstrapError, logout } = useAuth();
+  const { user, loading, isAuthenticated, isGuest, bootstrapError, logout } = useAuth();
   const allowed = hasAnyAppRole(user, allowedRoles);
+  const guestAllowed = allowGuest && isGuest;
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) {
+    if (!loading && !isAuthenticated && !guestAllowed) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     }
-  }, [isAuthenticated, loading, pathname, router]);
+  }, [guestAllowed, isAuthenticated, loading, pathname, router]);
 
   if (loading) {
     return <AppLoading />;
+  }
+
+  if (!isAuthenticated && guestAllowed) {
+    return children;
   }
 
   if (!isAuthenticated) {

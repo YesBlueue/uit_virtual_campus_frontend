@@ -15,7 +15,7 @@ import { getPostLoginPath } from "@/lib/auth/routing";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading, isAuthenticated, login, bootstrapError, profileMissing } = useAuth();
+  const { user, loading, isAuthenticated, login, bootstrapError, profileMissing, enterGuestMode } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -142,6 +142,24 @@ export default function LoginPage() {
             </p>
           )}
         </div>
+        <div className="flex items-center gap-3 text-small text-muted">
+          <span className="h-px flex-1 bg-(--border-default)" />
+          or
+          <span className="h-px flex-1 bg-(--border-default)" />
+        </div>
+        <Button
+          type="button"
+          size="lg"
+          variant="secondary"
+          fullWidth
+          disabled={busy}
+          onClick={() => {
+            enterGuestMode();
+            router.push("/student/dashboard");
+          }}
+        >
+          Use as Guest
+        </Button>
         <p className="text-center text-small text-muted">
           Don&apos;t have an account?{" "}
           <Link href="/signup" className="font-medium text-brand-500 hover:underline">

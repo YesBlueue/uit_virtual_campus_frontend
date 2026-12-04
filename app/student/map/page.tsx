@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/shell/page-header";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { MapPlaceholder, RoomDetailPopover } from "@/components/campus/map-placeholder";
@@ -34,6 +35,7 @@ const MY_CLASSES_FILTER = "My Classes Today";
 
 export default function CampusMapPage() {
   const router = useRouter();
+  const { isGuest } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selected, setSelected] = useState<Room | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -129,15 +131,18 @@ export default function CampusMapPage() {
         if (mounted) setOccupiedRoomIds(new Set(data.occupiedRoomIds));
       })
       .catch(() => {});
-    getMyTimetable()
-      .then((data) => {
-        if (mounted) setMySchedules(data);
-      })
-      .catch(() => {});
+    // Guests have no class of their own to highlight on the map.
+    if (!isGuest) {
+      getMyTimetable()
+        .then((data) => {
+          if (mounted) setMySchedules(data);
+        })
+        .catch(() => {});
+    }
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isGuest]);
 
   // The hall isn't a filter — it's the click-through point on the map for
   // campus-wide event info, so this deliberately doesn't scope by location.

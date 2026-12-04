@@ -74,12 +74,10 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
     accessToken = data.session?.access_token;
   }
 
-  if (!accessToken) {
-    throw new ApiError(401, "Authentication is required");
-  }
-
+  // Guests have no session: the request goes out without a token, and the backend
+  // answers public (read-only) endpoints and returns 401 for everything else.
   const headers = new Headers(requestOptions.headers);
-  headers.set("Authorization", `Bearer ${accessToken}`);
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   let body = requestOptions.body;
   if (isJsonBody(body)) {

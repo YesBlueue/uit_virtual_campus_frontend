@@ -15,6 +15,8 @@ export type NavItem = {
   icon: LucideIcon;
   label: string;
   badge?: number;
+  /** Shown with a lock: guests see the page exists but must sign in to use it. */
+  locked?: boolean;
 };
 
 /** Nav is grouped so the sections describe what the system does, not just list screens. */

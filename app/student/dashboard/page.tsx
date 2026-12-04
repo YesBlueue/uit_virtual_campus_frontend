@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, MapPin } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, MapPin, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { EventCard } from "@/components/event-card";
+import { GuestBlur } from "@/components/guest/guest-access";
 import { PageHeader } from "@/components/shell/page-header";
 import { StatCard } from "@/components/stat-card";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
 import { getRooms } from "@/lib/api/campus";
+import { getClubs } from "@/lib/api/clubs";
 import { getUpcomingEvents } from "@/lib/api/events";
-import { getMyReservations } from "@/lib/api/reservations";
+import { getCurrentRoomOccupancy, getMyReservations } from "@/lib/api/reservations";
 import { getMyTimetable } from "@/lib/api/timetable";
 import { formatAcademicGroup } from "@/lib/academic-groups";
 import { formatReservationTime } from "@/lib/reservations";
@@ -81,11 +83,19 @@ function nextReservationSubtext(reservation: Reservation | undefined): string {
 }
 
 
+/** Made-up classes shown blurred to guests, so no real timetable sits behind the blur. */
+const SAMPLE_TODAY_ROWS: TodayRow[] = [
+  { id: 1, time: "8:30 AM – 9:30 AM", subject: "CS-101 - Programming Fundamentals", room: "Room 201" },
+  { id: 2, time: "9:30 AM – 10:30 AM", subject: "MATH-101 - Calculus I", room: "Room 305" },
+  { id: 3, time: "11:00 AM – 12:00 PM", subject: "ENG-101 - English", room: "Room 102" },
+  { id: 4, time: "1:00 PM – 3:00 PM", subject: "CS-102 - Programming Lab", room: "Lab 2" },
+];
+
 /** Shimmer placeholder for a stat value that is still loading. */
 const LOADING_VALUE = <span aria-label="Loading" className="skeleton inline-block h-6 w-8 rounded align-middle" />;
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const [roomCount, setRoomCount] = useState<number | null>(null);
   const [roomCountError, setRoomCountError] = useState(false);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -97,6 +107,9 @@ export default function DashboardPage() {
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const academicGroupLabel = formatAcademicGroup(user?.studentProfile?.academicGroup);
+  // Guests get campus-wide figures instead of personal ones.
+  const [freeRoomCount, setFreeRoomCount] = useState<number | null>(null);
+  const [clubCount, setClubCount] = useState<number | null>(null);
 
   useEffect(() => {
     getRooms()
@@ -134,6 +147,25 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!isGuest) return;
+    let mounted = true;
+    Promise.all([getRooms(), getCurrentRoomOccupancy()])
+      .then(([rooms, occupancy]) => {
+        if (!mounted) return;
+        const occupied = new Set(occupancy.occupiedRoomIds);
+        setFreeRoomCount(rooms.filter((room) => !occupied.has(room.roomId)).length);
+      })
+      .catch(() => undefined);
+    getClubs()
+      .then((clubs) => mounted && setClubCount(clubs.length))
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [isGuest]);
+
+  useEffect(() => {
+    if (isGuest) return;
     let mounted = true;
 
     getMyReservations()
@@ -153,9 +185,10 @@ export default function DashboardPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isGuest]);
 
   useEffect(() => {
+    if (isGuest) return;
     let mounted = true;
 
     getMyTimetable()
@@ -176,7 +209,7 @@ export default function DashboardPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isGuest]);
 
   const todaysClasses = useMemo(() => getTodaysClasses(schedules), [schedules]);
   const nextClass = useMemo(() => getNextClass(schedules), [schedules]);
@@ -198,10 +231,44 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         breadcrumb={["Home", "Dashboard"]}
-        title={`Good morning, ${user?.fullName ?? "Student"}`}
-        description={academicGroupLabel}
+        title={isGuest ? "Welcome to UIT Virtual Campus" : `Good morning, ${user?.fullName ?? "Student"}`}
+        description={
+          isGuest ? "Explore the campus map, class timetables, clubs and events." : academicGroupLabel
+        }
       />
 
+      {isGuest ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            icon={DoorOpen}
+            label="Rooms on campus"
+            value={roomCount ?? (roomCountError ? "!" : LOADING_VALUE)}
+            meta={roomCountError ? "Campus rooms unavailable" : "See them on the map"}
+            href="/student/map"
+          />
+          <StatCard
+            icon={DoorOpen}
+            label="Rooms free now"
+            value={freeRoomCount ?? LOADING_VALUE}
+            meta="No class or booking right now"
+            href="/student/map"
+          />
+          <StatCard
+            icon={CalendarClock}
+            label="Upcoming events"
+            value={eventsLoading ? LOADING_VALUE : events.length}
+            meta={eventsError ?? (events[0] ? `Next: ${events[0].title}` : "No upcoming events")}
+            href="/student/events"
+          />
+          <StatCard
+            icon={Users}
+            label="Clubs"
+            value={clubCount ?? LOADING_VALUE}
+            meta="Student clubs at UIT"
+            href="/student/clubs"
+          />
+        </div>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={CalendarDays}
@@ -232,8 +299,10 @@ export default function DashboardPage() {
           href="/student/events"
         />
       </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <GuestWrap active={isGuest} message="Sign up to see your classes">
         <Card padding={0} className="flex h-full flex-col">
           <div className="shrink-0 p-6 pb-4">
             <CardHeader
@@ -258,16 +327,24 @@ export default function DashboardPage() {
               { key: "subject", header: "Subject" },
               { key: "room", header: "Room", align: "right", nowrap: true },
             ]}
-            rows={todayRows}
-            loading={timetableLoading}
+            rows={isGuest ? SAMPLE_TODAY_ROWS : todayRows}
+            loading={!isGuest && timetableLoading}
             empty={timetableError ?? (schedules.length === 0 ? "No current-term timetable." : "No classes today.")}
           />
         </Card>
+        </GuestWrap>
 
         <div className="flex flex-col gap-6">
+          <GuestWrap active={isGuest} message="Sign up to see your next class" compact>
           <Card>
-            <CardHeader title="Next class" subtitle={academicGroupLabel} />
-            {timetableError ? (
+            <CardHeader title="Next class" subtitle={isGuest ? "Year 1 · Section A" : academicGroupLabel} />
+            {isGuest ? (
+              <div>
+                <div className="text-h3 font-semibold text-heading">CS-101</div>
+                <div className="mt-1 text-body text-ink">Programming Fundamentals</div>
+                <div className="mt-2 text-small text-muted">8:30 AM – 9:30 AM - Room 201</div>
+              </div>
+            ) : timetableError ? (
               <div className="text-body text-muted">{timetableError}</div>
             ) : timetableLoading ? (
               <div className="space-y-3">
@@ -284,6 +361,7 @@ export default function DashboardPage() {
               <div className="text-body text-muted">No timetable is available for the current term.</div>
             )}
           </Card>
+          </GuestWrap>
 
           {!eventsLoading && !eventsError && events[0] && (
             <Card>
@@ -334,5 +412,25 @@ export default function DashboardPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Blurs a personal card for guests and asks them to sign up; signed-in students see it as is. */
+function GuestWrap({
+  active,
+  message,
+  compact,
+  children,
+}: {
+  active: boolean;
+  message: string;
+  compact?: boolean;
+  children: ReactNode;
+}) {
+  if (!active) return children;
+  return (
+    <GuestBlur message={message} compact={compact} className="h-full">
+      {children}
+    </GuestBlur>
   );
 }

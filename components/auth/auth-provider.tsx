@@ -37,6 +37,9 @@ type AuthContextValue = {
   loading: boolean;
   bootstrapError: string | null;
   isAuthenticated: boolean;
+  /** Browsing without an account ("Use as Guest"): read-only campus pages only. */
+  isGuest: boolean;
+  enterGuestMode: () => void;
   hasRole: (role: AppRole) => boolean;
   login: (email: string, password: string) => Promise<CurrentUser>;
   signup: (input: SignupInput) => Promise<SignupResult>;
@@ -53,6 +56,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const PENDING_STUDENT_ONBOARDING_KEY = "uit.pendingStudentOnboarding";
+const GUEST_MODE_KEY = "uit.guestMode";
 
 export type AuthFlowErrorCode =
   | "INVALID_CREDENTIALS"
@@ -146,6 +150,11 @@ function readPendingOnboarding(email: string): PendingStudentOnboarding | null {
   }
 }
 
+/** Signing in (or out) ends guest browsing. */
+function leaveGuestMode() {
+  localStorage.removeItem(GUEST_MODE_KEY);
+}
+
 function clearPendingOnboarding() {
   sessionStorage.removeItem(PENDING_STUDENT_ONBOARDING_KEY);
 }
@@ -157,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [profileMissing, setProfileMissing] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
   const refreshId = useRef(0);
   // Profile lookups still running. On a full page load, getSession() and the SIGNED_IN
   // event can each start one; the older result is discarded, so loading must stay true
@@ -215,6 +225,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!mounted) return;
       setSession(data.session);
+      setGuestMode(localStorage.getItem(GUEST_MODE_KEY) === "1");
 
       if (data.session) {
         await refreshCurrentUser(data.session.access_token);
@@ -303,6 +314,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setUser(currentUser);
       setProfileMissing(false);
+      leaveGuestMode();
       return currentUser;
     } catch (error) {
       setUser(null);
@@ -434,7 +446,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const enterGuestMode = useCallback(() => {
+    localStorage.setItem(GUEST_MODE_KEY, "1");
+    setGuestMode(true);
+  }, []);
+
   const logout = useCallback(async () => {
+    leaveGuestMode();
+    setGuestMode(false);
     setLoading(true);
     await getSupabaseClient().auth.signOut();
     clearAuthState();
@@ -458,6 +477,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       bootstrapError,
       isAuthenticated: !!session && !!user,
+      isGuest: guestMode && !(session && user),
+      enterGuestMode,
       hasRole: (role) => user?.roles.includes(role) ?? false,
       login,
       signup,
@@ -468,7 +489,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileMissing,
       completeProfile,
     }),
-    [bootstrapError, completeProfile, login, loading, logout, profileMissing, refreshCurrentUser, resendEmailCode, session, signup, user, verifyEmailCode],
+    [bootstrapError, completeProfile, enterGuestMode, guestMode, login, loading, logout, profileMissing, refreshCurrentUser, resendEmailCode, session, signup, user, verifyEmailCode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

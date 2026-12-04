@@ -36,7 +36,7 @@ type MemberRow = Record<string, unknown> & {
 };
 
 export default function ClubProfilePage() {
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const params = useParams<{ clubId: string }>();
   const clubId = Number(params.clubId);
   const validClubId = Number.isFinite(clubId);
@@ -53,7 +53,7 @@ export default function ClubProfilePage() {
     if (!validClubId) return;
     setLoading(true);
     setError(null);
-    Promise.all([getClub(clubId), getMyClubs(), getClubMembers(clubId), getClubGallery(clubId)])
+    loadClubData(clubId, isGuest)
       .then(([clubData, myClubData, memberData, galleryData]) => {
         setClub(clubData);
         setMyClubs(myClubData);
@@ -71,7 +71,7 @@ export default function ClubProfilePage() {
     if (!validClubId) return;
     let mounted = true;
 
-    Promise.all([getClub(clubId), getMyClubs(), getClubMembers(clubId), getClubGallery(clubId)])
+    loadClubData(clubId, isGuest)
       .then(([clubData, myClubData, memberData, galleryData]) => {
         if (!mounted) return;
         setClub(clubData);
@@ -92,7 +92,7 @@ export default function ClubProfilePage() {
     return () => {
       mounted = false;
     };
-  }, [clubId, validClubId]);
+  }, [clubId, validClubId, isGuest]);
 
   const membership = useMemo(
     () => (club ? membershipForClub(myClubs, club.clubId) : null),
@@ -192,6 +192,7 @@ export default function ClubProfilePage() {
         breadcrumb={["Home", "Clubs", club.clubName]}
         title={club.clubName}
         meta={
+          isGuest ? undefined : (
           <Badge
             tone={
               membership?.membershipStatus === "ACTIVE"
@@ -204,10 +205,15 @@ export default function ClubProfilePage() {
           >
             {membershipLabel(membership?.membershipStatus)}
           </Badge>
+          )
         }
         description={club.description ?? "No description provided."}
         actions={
-          canManage ? (
+          isGuest ? (
+            <Link href="/login" className={buttonClasses({})}>
+              Sign in to join
+            </Link>
+          ) : canManage ? (
             <Link href={`/student/my-club?clubId=${club.clubId}`} className={buttonClasses({ variant: "secondary" })}>
               Manage club
             </Link>
@@ -265,6 +271,8 @@ export default function ClubProfilePage() {
             )}
           </Card>
 
+          {/* Member names are for students only; guests see the count under Details. */}
+          {!isGuest && (
           <Card padding={0}>
             <div className="p-6 pb-4">
               <CardHeader title="Members" subtitle={`${club.activeMemberCount} active`} className="mb-0" />
@@ -279,6 +287,7 @@ export default function ClubProfilePage() {
               empty="No active members yet."
             />
           </Card>
+          )}
         </div>
 
         <Card>
@@ -327,4 +336,15 @@ export default function ClubProfilePage() {
       </div>
     </div>
   );
+}
+
+/** Guests can't load memberships or member names, so they get the club and its gallery only. */
+function loadClubData(
+  clubId: number,
+  isGuest: boolean,
+): Promise<[Club, MyClub[], ClubMember[], ClubGalleryItem[]]> {
+  if (isGuest) {
+    return Promise.all([getClub(clubId), getClubGallery(clubId)]).then(([club, gallery]) => [club, [], [], gallery]);
+  }
+  return Promise.all([getClub(clubId), getMyClubs(), getClubMembers(clubId), getClubGallery(clubId)]);
 }

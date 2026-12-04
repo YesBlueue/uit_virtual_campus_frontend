@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
 import { ClubCard } from "@/components/club-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -15,6 +16,7 @@ import { clubErrorMessage } from "@/lib/clubs";
 import type { Club, MyClub } from "@/lib/types/clubs";
 
 export default function ClubsPage() {
+  const { isGuest } = useAuth();
   const [q, setQ] = useState("");
   const [clubs, setClubs] = useState<Club[]>([]);
   const [myClubs, setMyClubs] = useState<MyClub[]>([]);
@@ -24,7 +26,7 @@ export default function ClubsPage() {
   const loadClubs = () => {
     setLoading(true);
     setError(null);
-    Promise.all([getClubs(), getMyClubs()])
+    Promise.all([getClubs(), isGuest ? Promise.resolve<MyClub[]>([]) : getMyClubs()])
       .then(([clubData, myClubData]) => {
         setClubs(clubData);
         setMyClubs(myClubData);
@@ -39,7 +41,7 @@ export default function ClubsPage() {
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([getClubs(), getMyClubs()])
+    Promise.all([getClubs(), isGuest ? Promise.resolve<MyClub[]>([]) : getMyClubs()])
       .then(([clubData, myClubData]) => {
         if (!mounted) return;
         setClubs(clubData);
@@ -58,7 +60,7 @@ export default function ClubsPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [isGuest]);
 
   // My Clubs holds clubs you're in and requests still waiting for an answer;
   // every other club is listed below it.
@@ -115,6 +117,7 @@ export default function ClubsPage() {
         </Field>
       </div>
 
+      {!isGuest && (
       <section className="mb-8">
         <h2 className="mb-3 text-h3 font-semibold text-heading">My Clubs</h2>
         {loading ? (
@@ -135,6 +138,7 @@ export default function ClubsPage() {
           </div>
         )}
       </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-h3 font-semibold text-heading">
