@@ -779,14 +779,22 @@ export function StudentMessagesView() {
                   }
                 }}
               />
-              <Button
+              <button
+                type="button"
                 aria-label={editingMessage ? "Save edit" : "Send message"}
-                className="size-9 shrink-0 rounded-full p-0 md:h-9 md:w-auto md:rounded-control md:px-4"
+                disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
+                onClick={() => void handleSendOrSaveEdit()}
+                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-brand-500 text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50 md:hidden"
+              >
+                {editingMessage ? <Check size={18} /> : <Send size={18} />}
+              </button>
+              <Button
+                className="hidden md:inline-flex"
                 iconLeft={editingMessage ? <Check size={16} /> : <Send size={16} />}
                 disabled={!draft.trim() || sending || draft.trim().length > MAX_MESSAGE_LENGTH}
                 onClick={() => void handleSendOrSaveEdit()}
               >
-                <span className="hidden md:inline">{editingMessage ? "Save" : "Send"}</span>
+                {editingMessage ? "Save" : "Send"}
               </Button>
             </div>
           </>
