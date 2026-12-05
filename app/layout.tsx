@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { PwaSetup } from "@/components/pwa/install";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -25,10 +26,17 @@ const description =
 // No og:url on purpose: links shared from either domain should keep their own address.
 export const metadata: Metadata = {
   metadataBase: new URL("https://uit-virtualcampus.com"),
-  title: "Virtual Campus System",
+  title: "UIT Virtual Campus",
   description,
   openGraph: { type: "website", siteName: title, title, description },
   twitter: { card: "summary_large_image", title, description },
+  // Installed from Safari's "Add to Home Screen": open full-screen, labelled "UIT Campus".
+  // The icon is app/apple-icon.png; the Android/desktop install details are in app/manifest.ts.
+  appleWebApp: { capable: true, title: "UIT Campus", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#017e8b",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -38,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${outfit.variable} ${notoMyanmar.variable} h-full antialiased`}
     >
       <body className="min-h-full">
+        <PwaSetup />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

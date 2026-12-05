@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { LogIn, LogOut, UserPlus } from "lucide-react";
+import { Download, LogIn, LogOut, UserPlus } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useInstallApp } from "@/components/pwa/install";
 import { Topbar } from "./topbar";
 import { Sidebar } from "./sidebar";
 import { ProfileMenu } from "./profile-menu";
@@ -85,8 +86,13 @@ function StudentShellContent({ children }: { children: ReactNode }) {
     [isGuest, managedClubs],
   );
 
+  // "Install app" appears only where this browser can install it and it isn't installed yet.
+  const installApp = useInstallApp();
+  const installAction = installApp.mode ? [{ icon: Download, label: "Install app", onClick: installApp.install }] : [];
+
   return (
-    <div className="relative flex h-screen flex-col bg-gray-0">
+    <div className="relative flex h-dvh flex-col bg-gray-0">
+      {installApp.iosHelp}
       <Topbar
         userInitials={initials}
         userImage={user?.profileImage}
@@ -116,6 +122,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
           actions={[
             { icon: LogIn, label: "Sign in", onClick: () => router.push("/login") },
             { icon: UserPlus, label: "Sign up", onClick: () => router.push("/signup") },
+            ...installAction,
           ]}
         />
       )}
@@ -125,7 +132,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
           role={profileLabel}
           profileHref="/student/profile"
           onClose={() => setMenu(null)}
-          actions={[{ icon: LogOut, label: "Log out", onClick: logout }]}
+          actions={[...installAction, { icon: LogOut, label: "Log out", onClick: logout }]}
         />
       )}
       <div className="flex min-h-0 flex-1">

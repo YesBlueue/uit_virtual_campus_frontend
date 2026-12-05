@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { AuthFlowError, useAuth } from "@/components/auth/auth-provider";
 import { VerifyCode } from "@/components/auth/verify-code";
+import { InstallAppButton } from "@/components/pwa/install";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -166,6 +167,7 @@ export default function LoginPage() {
             Sign up
           </Link>
         </p>
+        <InstallAppButton />
       </form>
     </div>
   );
