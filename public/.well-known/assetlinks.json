@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.uitvirtualcampus.app",
+        "sha256_cert_fingerprints": ["AE:B9:40:DE:EC:65:50:E6:4A:9C:D4:7E:80:64:55:64:77:76:33:E9:67:54:31:61:E9:A0:80:A9:B5:7F:95:F4"]
+      }
+    }]
