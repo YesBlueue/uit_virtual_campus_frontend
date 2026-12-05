@@ -1,13 +1,27 @@
 // UIT Virtual Campus service worker.
-// Deliberately small: it never caches app pages or API data (those must stay
-// live), it only keeps one offline page so an installed app shows a friendly
-// message instead of the browser's error screen when there is no connection.
-const CACHE = "uitvc-offline-v1";
+//
+// Offline support covers the app itself and the 3D campus map, nothing more:
+//   - App code (/_next/static): hashed file names never change, so cache-first.
+//   - Pages: network-first. The last copy of each page is the offline fallback.
+//   - campus.glb: served from the cache; a cheap HEAD request checks for a new
+//     version in the background and downloads it only when it changed.
+//   - Icons, logo, fonts: stale-while-revalidate.
+// API data, Supabase (auth, storage) and RSC navigation payloads are never
+// cached: bookings, timetables and messages must always be live.
+const VERSION = "v2";
+const STATIC_CACHE = `uitvc-static-${VERSION}`;
+const PAGES_CACHE = `uitvc-pages-${VERSION}`;
+const MODEL_CACHE = "uitvc-model"; // Not versioned: a new SW must not throw away 5.8 MB.
+const CURRENT = [STATIC_CACHE, PAGES_CACHE, MODEL_CACHE];
+
 const OFFLINE_URL = "/offline.html";
-const OFFLINE_ASSETS = [OFFLINE_URL, "/icons/icon-192.png"];
+const MODEL_URL = "/campus.glb";
+const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png"];
+// Old builds' chunks pile up after every deploy; keep the newest ones only.
+const MAX_STATIC_ENTRIES = 400;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(OFFLINE_ASSETS)));
+  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE)));
   self.skipWaiting();
 });
 
@@ -15,7 +29,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((k) => !CURRENT.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -23,16 +37,138 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-
-  // Page loads: go to the network; only when that fails, show the offline page.
-  if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
-    return;
-  }
-
-  // The offline page's own icon.
   const url = new URL(request.url);
-  if (url.origin === self.location.origin && OFFLINE_ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.match(request).then((hit) => hit || fetch(request)));
+  if (url.origin !== self.location.origin) return; // backend, fonts CDN, etc.
+  if (url.pathname.startsWith("/supabase/") || url.pathname.startsWith("/api/")) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(networkFirstPage(request));
+  } else if (url.pathname === MODEL_URL) {
+    event.respondWith(cachedModel(event));
+  } else if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(cacheFirst(request));
+  } else if (/\.(png|svg|ico|webp|jpg|woff2?|webmanifest)$/.test(url.pathname) || url.pathname === "/manifest.webmanifest") {
+    event.respondWith(staleWhileRevalidate(request, event));
   }
 });
+
+// The page asks for files it loaded before this worker took control (the very
+// first visit), for the page it is on, and, once installed, for the 3D model.
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || data.type !== "warm") return;
+  event.waitUntil(warm(data));
+});
+
+async function warm({ assets = [], pages = [], model = false }) {
+  const statics = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    assets
+      .filter((u) => new URL(u, self.location.origin).pathname.startsWith("/_next/static/"))
+      .map(async (u) => {
+        if (!(await statics.match(u))) await statics.add(u).catch(() => {});
+      }),
+  );
+  const pagesCache = await caches.open(PAGES_CACHE);
+  await Promise.all(
+    pages.map(async (path) => {
+      try {
+        const res = await fetch(path, { credentials: "same-origin" });
+        if (isCacheablePage(res)) await pagesCache.put(pageKey(path), res);
+      } catch {
+        // Offline; nothing to refresh.
+      }
+    }),
+  );
+  if (model) {
+    const modelCache = await caches.open(MODEL_CACHE);
+    if (!(await modelCache.match(MODEL_URL))) {
+      await modelCache.add(MODEL_URL).catch(() => {});
+    }
+  }
+  await trimStatic();
+}
+
+async function networkFirstPage(request) {
+  const cache = await caches.open(PAGES_CACHE);
+  const key = pageKey(request.url);
+  try {
+    const res = await fetch(request);
+    if (isCacheablePage(res)) cache.put(key, res.clone());
+    return res;
+  } catch {
+    return (await cache.match(key)) || (await caches.match(OFFLINE_URL));
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok) cache.put(request, res.clone());
+  return res;
+}
+
+async function staleWhileRevalidate(request, event) {
+  const cache = await caches.open(STATIC_CACHE);
+  const hit = await cache.match(request);
+  const update = fetch(request)
+    .then((res) => {
+      if (res.ok) cache.put(request, res.clone());
+      return res;
+    })
+    .catch(() => hit);
+  if (hit) {
+    event.waitUntil(update);
+    return hit;
+  }
+  return update;
+}
+
+async function cachedModel(event) {
+  const cache = await caches.open(MODEL_CACHE);
+  const hit = await cache.match(MODEL_URL);
+  if (!hit) {
+    const res = await fetch(event.request);
+    if (res.ok && res.status === 200) cache.put(MODEL_URL, res.clone());
+    return res;
+  }
+  // Serve the saved model now; replace it in the background if the server has a newer one.
+  event.waitUntil(
+    (async () => {
+      try {
+        const head = await fetch(MODEL_URL, { method: "HEAD", cache: "no-store" });
+        const now = head.headers.get("etag") || head.headers.get("last-modified");
+        const saved = hit.headers.get("etag") || hit.headers.get("last-modified");
+        if (head.ok && now && now !== saved) {
+          const fresh = await fetch(MODEL_URL, { cache: "no-store" });
+          if (fresh.ok) await cache.put(MODEL_URL, fresh);
+        }
+      } catch {
+        // Offline; keep the saved model.
+      }
+    })(),
+  );
+  return hit;
+}
+
+// Pages are keyed by path only: /login?next=... is the same page as /login.
+function pageKey(input) {
+  const url = new URL(input, self.location.origin);
+  return url.origin + url.pathname;
+}
+
+function isCacheablePage(res) {
+  return res.ok && res.type === "basic" && (res.headers.get("content-type") || "").includes("text/html");
+}
+
+async function trimStatic() {
+  const cache = await caches.open(STATIC_CACHE);
+  const keys = await cache.keys();
+  const excess = keys.length - MAX_STATIC_ENTRIES;
+  // Cache keys come back in insertion order, so the oldest go first.
+  for (let i = 0; i < excess; i++) {
+    if (!PRECACHE.includes(new URL(keys[i].url).pathname)) await cache.delete(keys[i]);
+  }
+}

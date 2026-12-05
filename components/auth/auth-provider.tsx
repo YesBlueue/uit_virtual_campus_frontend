@@ -55,6 +55,11 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+// The last campus profile this device loaded. With no connection the app opens
+// with it (instead of bouncing to sign-in), so the installed app and the 3D map
+// still work offline. Name and roles only shape the UI; the backend still checks
+// every request. Removed on sign-out.
+const OFFLINE_PROFILE_KEY = "uit.offlineProfile";
 const PENDING_STUDENT_ONBOARDING_KEY = "uit.pendingStudentOnboarding";
 const GUEST_MODE_KEY = "uit.guestMode";
 
@@ -150,6 +155,26 @@ function readPendingOnboarding(email: string): PendingStudentOnboarding | null {
   }
 }
 
+function saveOfflineProfile(user: CurrentUser | null) {
+  try {
+    if (user) localStorage.setItem(OFFLINE_PROFILE_KEY, JSON.stringify(user));
+    else localStorage.removeItem(OFFLINE_PROFILE_KEY);
+  } catch {
+    // Storage full or blocked: offline start-up just won't have a profile.
+  }
+}
+
+function readOfflineProfile(email?: string): CurrentUser | null {
+  try {
+    const raw = localStorage.getItem(OFFLINE_PROFILE_KEY);
+    const saved = raw ? (JSON.parse(raw) as CurrentUser) : null;
+    if (!saved?.userId) return null;
+    return !email || normalizeEmail(saved.email) === normalizeEmail(email) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Signing in (or out) ends guest browsing. */
 function leaveGuestMode() {
   localStorage.removeItem(GUEST_MODE_KEY);
@@ -167,6 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [profileMissing, setProfileMissing] = useState(false);
   const [guestMode, setGuestMode] = useState(false);
+  // Using the saved profile because the campus server couldn't be reached.
+  const [offlineUser, setOfflineUser] = useState(false);
   const refreshId = useRef(0);
   // Profile lookups still running. On a full page load, getSession() and the SIGNED_IN
   // event can each start one; the older result is discarded, so loading must stay true
@@ -180,18 +207,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileMissing(false);
   }, []);
 
-  const refreshCurrentUser = useCallback(async (accessToken?: string) => {
+  const refreshCurrentUser = useCallback(async (accessToken?: string, email?: string) => {
     const id = ++refreshId.current;
     refreshesInFlight.current += 1;
     try {
       const currentUser = await getCurrentUser(accessToken);
       if (id === refreshId.current) {
         setUser(currentUser);
+        setOfflineUser(false);
         setBootstrapError(null);
         setProfileMissing(false);
       }
       return currentUser;
     } catch (error) {
+      // No answer at all (offline, or no route to the server), as opposed to an
+      // error response: carry on with the saved profile.
+      const saved = error instanceof ApiError ? null : readOfflineProfile(email);
+      if (saved) {
+        if (id === refreshId.current) {
+          setUser(saved);
+          setOfflineUser(true);
+          setBootstrapError(null);
+          setProfileMissing(false);
+        }
+        return saved;
+      }
       if (id === refreshId.current) {
         setUser(null);
         setBootstrapError(genericProfileError(error));
@@ -228,9 +268,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setGuestMode(localStorage.getItem(GUEST_MODE_KEY) === "1");
 
       if (data.session) {
-        await refreshCurrentUser(data.session.access_token);
+        await refreshCurrentUser(data.session.access_token, data.session.user.email);
       } else {
-        setUser(null);
+        // Offline for over an hour, the sign-in token can't be renewed, so there is
+        // no session until the connection is back. Open with the saved profile.
+        const saved = navigator.onLine ? null : readOfflineProfile();
+        setUser(saved);
+        setOfflineUser(!!saved);
       }
 
       if (mounted && refreshesInFlight.current === 0) setLoading(false);
@@ -245,6 +289,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession);
 
       if (event === "SIGNED_OUT" || !nextSession) {
+        // Not a real sign-out: the token just couldn't be renewed with no connection.
+        // (Signing out removes the saved profile first.)
+        if (!navigator.onLine && readOfflineProfile()) return;
         clearAuthState();
         setLoading(false);
         return;
@@ -253,7 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
         setTimeout(async () => {
           if (!mounted) return;
-          await refreshCurrentUser(nextSession.access_token);
+          await refreshCurrentUser(nextSession.access_token, nextSession.user.email);
           if (mounted && refreshesInFlight.current === 0) setLoading(false);
         }, 0);
       }
@@ -451,7 +498,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setGuestMode(true);
   }, []);
 
+  // Every way of loading a profile (sign-in, refresh, onboarding) lands here.
+  useEffect(() => {
+    if (user && !offlineUser) saveOfflineProfile(user);
+  }, [offlineUser, user]);
+
+  // Back online after using the saved profile: check the session and load the real profile.
+  useEffect(() => {
+    if (!offlineUser) return;
+    const onOnline = async () => {
+      const { data } = await getSupabaseClient().auth.getSession();
+      if (data.session) {
+        setSession(data.session);
+        await refreshCurrentUser(data.session.access_token, data.session.user.email);
+      } else {
+        setOfflineUser(false);
+        clearAuthState(); // The session really ended; the route guard sends them to sign in.
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [clearAuthState, offlineUser, refreshCurrentUser]);
+
   const logout = useCallback(async () => {
+    saveOfflineProfile(null);
+    setOfflineUser(false);
     leaveGuestMode();
     setGuestMode(false);
     setLoading(true);
@@ -476,8 +547,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       loading,
       bootstrapError,
-      isAuthenticated: !!session && !!user,
-      isGuest: guestMode && !(session && user),
+      isAuthenticated: !!user && (!!session || offlineUser),
+      isGuest: guestMode && !(user && (session || offlineUser)),
       enterGuestMode,
       hasRole: (role) => user?.roles.includes(role) ?? false,
       login,
@@ -489,7 +560,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileMissing,
       completeProfile,
     }),
-    [bootstrapError, completeProfile, enterGuestMode, guestMode, login, loading, logout, profileMissing, refreshCurrentUser, resendEmailCode, session, signup, user, verifyEmailCode],
+    [bootstrapError, completeProfile, enterGuestMode, guestMode, login, loading, logout, offlineUser, profileMissing, refreshCurrentUser, resendEmailCode, session, signup, user, verifyEmailCode],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

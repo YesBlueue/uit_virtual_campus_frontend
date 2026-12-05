@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download, Share, SquarePlus } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Download, Share, SquarePlus, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
@@ -43,12 +44,36 @@ function getMode(): InstallMode {
   return isIos() ? "ios" : null;
 }
 
+// Off in development: cached pages would hide code changes while editing.
+const swEnabled = () => "serviceWorker" in navigator && process.env.NODE_ENV === "production";
+
 /** Registers the service worker and listens for the install prompt. Render once, in the root layout. */
 export function PwaSetup() {
+  const pathname = usePathname();
+
+  // Save the page being viewed (and, the first time, the app files it loaded
+  // before the service worker existed) so it opens offline next time.
   useEffect(() => {
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+    if (!swEnabled()) return;
+    let cancelled = false;
+    navigator.serviceWorker.ready.then((reg) => {
+      if (cancelled || !reg.active) return;
+      const assets = performance
+        .getEntriesByType("resource")
+        .map((e) => e.name)
+        .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
+      // Installed apps get the 3D map up front, so it works offline before the map was ever opened.
+      reg.active.postMessage({ type: "warm", assets, pages: [pathname], model: isStandalone() });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (swEnabled()) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {
-        // No offline page then; the app itself works the same.
+        // No offline support then; the app itself works the same.
       });
     }
 
@@ -138,6 +163,30 @@ function StepNumber({ n }: { n: number }) {
     <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-small font-medium text-brand-600">
       {n}
     </span>
+  );
+}
+
+const subscribeOnline = (l: () => void) => {
+  window.addEventListener("online", l);
+  window.addEventListener("offline", l);
+  return () => {
+    window.removeEventListener("online", l);
+    window.removeEventListener("offline", l);
+  };
+};
+
+/** A small notice while the device has no connection. Render once, in the root layout. */
+export function OfflineBanner() {
+  const offline = useSyncExternalStore(subscribeOnline, () => !navigator.onLine, () => false);
+  if (!offline) return null;
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-2 rounded-full bg-brand-900 px-4 py-2 text-small text-gray-0 shadow-md"
+    >
+      <WifiOff size={14} className="shrink-0" />
+      You&apos;re offline. The campus map still works; everything else loads when you reconnect.
+    </div>
   );
 }
 

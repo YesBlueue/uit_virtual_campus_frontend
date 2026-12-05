@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Myanmar, Outfit } from "next/font/google";
 import { AuthProvider } from "@/components/auth/auth-provider";
-import { PwaSetup } from "@/components/pwa/install";
+import { OfflineBanner, PwaSetup } from "@/components/pwa/install";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -48,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <PwaSetup />
         <AuthProvider>{children}</AuthProvider>
+        <OfflineBanner />
       </body>
     </html>
   );
