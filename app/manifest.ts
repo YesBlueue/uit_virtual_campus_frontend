@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: "UIT Virtual Campus",
-    short_name: "UIT Campus",
+    short_name: "UIT Virtual Campus",
     description:
       "Campus map, timetables, room bookings, clubs and events for the University of Information Technology.",
     start_url: "/login",

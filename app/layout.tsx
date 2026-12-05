@@ -30,9 +30,9 @@ export const metadata: Metadata = {
   description,
   openGraph: { type: "website", siteName: title, title, description },
   twitter: { card: "summary_large_image", title, description },
-  // Installed from Safari's "Add to Home Screen": open full-screen, labelled "UIT Campus".
+  // Installed from Safari's "Add to Home Screen": open full-screen, labelled "UIT Virtual Campus".
   // The icon is app/apple-icon.png; the Android/desktop install details are in app/manifest.ts.
-  appleWebApp: { capable: true, title: "UIT Campus", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
