@@ -39,6 +39,15 @@ export const viewport: Viewport = {
   themeColor: "#017e8b",
 };
 
+// Registered from a plain script in the page rather than the app bundle, so it starts
+// right away and tools like PWABuilder can see it. Production only: in development
+// cached pages would hide code changes. The worker itself is public/sw.js.
+const registerServiceWorker = `if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function () {});
+  });
+}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -49,6 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <PwaSetup />
         <AuthProvider>{children}</AuthProvider>
         <OfflineBanner />
+        {process.env.NODE_ENV === "production" && (
+          <script id="register-sw" dangerouslySetInnerHTML={{ __html: registerServiceWorker }} />
+        )}
       </body>
     </html>
   );

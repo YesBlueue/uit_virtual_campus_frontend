@@ -71,7 +71,7 @@ function warmServiceWorker() {
 // Off in development: cached pages would hide code changes while editing.
 const swEnabled = () => "serviceWorker" in navigator && process.env.NODE_ENV === "production";
 
-/** Registers the service worker and listens for the install prompt. Render once, in the root layout. */
+/** Hands pages to the service worker and listens for the install prompt. Render once, in the root layout. */
 export function PwaSetup() {
   const pathname = usePathname();
 
@@ -100,13 +100,8 @@ export function PwaSetup() {
     return () => navigator.serviceWorker.removeEventListener("controllerchange", onChange);
   }, []);
 
+  // The worker is registered by a script in app/layout.tsx.
   useEffect(() => {
-    if (swEnabled()) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {
-        // No offline support then; the app itself works the same.
-      });
-    }
-
     const onPrompt = (e: Event) => {
       e.preventDefault(); // Keep the event for our own button instead of the browser's mini-bar.
       deferred = e as BeforeInstallPromptEvent;
