@@ -44,6 +44,30 @@ function getMode(): InstallMode {
   return isIos() ? "ios" : null;
 }
 
+// The installed app always opens at the manifest's start_url, so that page must
+// be saved even when the app moves on from it before the service worker is ready.
+const START_PAGE = "/login";
+const visitedPages = new Set<string>([START_PAGE]);
+// Pages already handed to the current service worker; each is fetched once per session.
+const sentPages = new Set<string>();
+
+function warmServiceWorker() {
+  const worker = navigator.serviceWorker.controller ?? null;
+  navigator.serviceWorker.getRegistration().then((reg) => {
+    const target = worker ?? reg?.active;
+    if (!target) return;
+    const loaded = performance.getEntriesByType("resource").map((e) => e.name);
+    const assets = loaded.filter((u) => u.startsWith(`${location.origin}/_next/static/`));
+    // Save the 3D model if this page already loaded it (maybe before the worker
+    // could), and up front in installed apps, so the map works offline even
+    // before it was ever opened.
+    const model = isStandalone() || loaded.includes(`${location.origin}/campus.glb`);
+    const pages = [...visitedPages].filter((p) => !sentPages.has(p));
+    pages.forEach((p) => sentPages.add(p));
+    target.postMessage({ type: "warm", assets, pages, model });
+  });
+}
+
 // Off in development: cached pages would hide code changes while editing.
 const swEnabled = () => "serviceWorker" in navigator && process.env.NODE_ENV === "production";
 
@@ -51,24 +75,30 @@ const swEnabled = () => "serviceWorker" in navigator && process.env.NODE_ENV ===
 export function PwaSetup() {
   const pathname = usePathname();
 
-  // Save the page being viewed (and, the first time, the app files it loaded
-  // before the service worker existed) so it opens offline next time.
+  // Save the pages viewed (and the app files loaded) so they open offline next time.
   useEffect(() => {
     if (!swEnabled()) return;
+    visitedPages.add(pathname);
     let cancelled = false;
-    navigator.serviceWorker.ready.then((reg) => {
-      if (cancelled || !reg.active) return;
-      const assets = performance
-        .getEntriesByType("resource")
-        .map((e) => e.name)
-        .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
-      // Installed apps get the 3D map up front, so it works offline before the map was ever opened.
-      reg.active.postMessage({ type: "warm", assets, pages: [pathname], model: isStandalone() });
+    navigator.serviceWorker.ready.then(() => {
+      if (!cancelled) warmServiceWorker();
     });
     return () => {
       cancelled = true;
     };
   }, [pathname]);
+
+  // A newer service worker just took over (after a deploy). Files and pages
+  // loaded under the old one were never saved by this one, so hand them over.
+  useEffect(() => {
+    if (!swEnabled()) return;
+    const onChange = () => {
+      sentPages.clear();
+      warmServiceWorker();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onChange);
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", onChange);
+  }, []);
 
   useEffect(() => {
     if (swEnabled()) {
