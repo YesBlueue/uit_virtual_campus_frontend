@@ -24,7 +24,7 @@ const description =
 // The share-preview image is app/opengraph-image.png, added to every page by Next.
 // No og:url on purpose: links shared from either domain should keep their own address.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://uit-virtualcampus.site"),
+  metadataBase: new URL("https://uit-virtualcampus.com"),
   title: "Virtual Campus System",
   description,
   openGraph: { type: "website", siteName: title, title, description },
