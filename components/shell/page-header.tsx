@@ -7,6 +7,7 @@ export function PageHeader({
   meta,
   description,
   actions,
+  leading,
 }: {
   breadcrumb?: string[];
   /** ReactNode so a page can pass a live value, e.g. the clock-based greeting. Omit for a breadcrumb-only header. */
@@ -15,6 +16,8 @@ export function PageHeader({
   meta?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Beside the title and description, e.g. a club's logo. */
+  leading?: ReactNode;
 }) {
   return (
     <div className="mb-6">
@@ -32,12 +35,15 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         {title && (
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-display font-semibold text-heading">{title}</h1>
-              {meta}
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            {leading}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-display font-semibold text-heading">{title}</h1>
+                {meta}
+              </div>
+              {description && <p className="mt-1 text-body text-muted">{description}</p>}
             </div>
-            {description && <p className="mt-1 text-body text-muted">{description}</p>}
           </div>
         )}
         {actions && <div className="flex shrink-0 gap-2">{actions}</div>}

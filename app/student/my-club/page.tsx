@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Ban, Check, ImageIcon, Mail, Phone, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { PageHeader } from "@/components/shell/page-header";
+import { ClubLogo } from "@/components/club-logo";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -552,6 +553,7 @@ export default function MyClubPage() {
       <PageHeader
         breadcrumb={["Home", "My Club", club.clubName]}
         title={club.clubName}
+        leading={<ClubLogo name={club.clubName} logoUrl={club.logoUrl} className="size-12 sm:size-16" />}
         meta={<Badge tone="brand">Leader</Badge>}
         description="Manage your club profile, members and gallery."
       />

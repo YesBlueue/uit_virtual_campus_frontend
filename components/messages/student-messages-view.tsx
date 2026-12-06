@@ -28,6 +28,7 @@ import { ApiError } from "@/lib/api/client";
 import { searchMessageContacts } from "@/lib/api/messages";
 import { mediaUrl } from "@/lib/media";
 import { useMessages } from "@/lib/messages";
+import { OPEN_CHAT_PARAM } from "@/lib/messages-link";
 import { formatNotificationTime } from "@/lib/notifications";
 import type {
   ChatMessage,
@@ -116,6 +117,19 @@ export function StudentMessagesView() {
     return () => {
       setActiveConversationId(null);
     };
+  }, [setActiveConversationId]);
+
+  // Arrived with ?chat=ID (e.g. "Message" on a club page): open that chat.
+  // After the two effects above, so it wins over the auto-select and survives
+  // their reset when React re-runs effects (the ref keeps the id; the URL
+  // param is gone by then).
+  const requestedChat = useRef<number | null>(null);
+  useEffect(() => {
+    if (requestedChat.current === null) {
+      requestedChat.current = Number(new URLSearchParams(window.location.search).get(OPEN_CHAT_PARAM)) || 0;
+      if (requestedChat.current) window.history.replaceState(null, "", window.location.pathname);
+    }
+    if (requestedChat.current) setActiveConversationId(requestedChat.current);
   }, [setActiveConversationId]);
 
   useEffect(() => {

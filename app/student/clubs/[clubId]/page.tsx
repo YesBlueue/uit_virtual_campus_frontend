@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
-import { ImageIcon, Mail, Phone, RefreshCw, Users } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { Mail, MessageCircle, Phone, RefreshCw, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { ClubLogo } from "@/components/club-logo";
 import { PageHeader } from "@/components/shell/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,8 @@ import {
 } from "@/lib/clubs";
 import type { Club, ClubGalleryItem, ClubMember, MyClub } from "@/lib/types/clubs";
 import { mediaUrl } from "@/lib/media";
+import { useMessages } from "@/lib/messages";
+import { OPEN_CHAT_PARAM } from "@/lib/messages-link";
 
 type MemberRow = Record<string, unknown> & {
   id: number;
@@ -37,6 +40,9 @@ type MemberRow = Record<string, unknown> & {
 
 export default function ClubProfilePage() {
   const { user, isGuest } = useAuth();
+  const router = useRouter();
+  const { startConversation } = useMessages();
+  const [openingChat, setOpeningChat] = useState(false);
   const params = useParams<{ clubId: string }>();
   const clubId = Number(params.clubId);
   const validClubId = Number.isFinite(clubId);
@@ -152,6 +158,18 @@ export default function ClubProfilePage() {
       .finally(() => setActing(false));
   };
 
+  // Opens (or reuses) the direct chat with the leader in Messages.
+  const messageLeader = () => {
+    if (!club) return;
+    setOpeningChat(true);
+    startConversation(club.leaderId)
+      .then((conversation) => router.push(`/student/messages?${OPEN_CHAT_PARAM}=${conversation.conversationId}`))
+      .catch((err) => {
+        setNotice({ tone: "error", text: clubErrorMessage(err) });
+        setOpeningChat(false);
+      });
+  };
+
   if (!validClubId) {
     return (
       <div>
@@ -191,6 +209,7 @@ export default function ClubProfilePage() {
       <PageHeader
         breadcrumb={["Home", "Clubs", club.clubName]}
         title={club.clubName}
+        leading={<ClubLogo name={club.clubName} logoUrl={club.logoUrl} className="size-12 sm:size-16" />}
         meta={
           isGuest ? undefined : (
           <Badge
@@ -294,18 +313,30 @@ export default function ClubProfilePage() {
           <CardHeader title="Details" />
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3">
-              <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-(--border-default) bg-gray-100">
-                {club.logoUrl ? (
+              <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-50 text-body font-medium text-brand-700">
+                {club.leaderProfileImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={mediaUrl(club.logoUrl)} alt="" className="h-full w-full object-cover" />
+                  <img src={mediaUrl(club.leaderProfileImage)} alt="" className="size-full object-cover" />
                 ) : (
-                  <ImageIcon size={18} className="text-icon-muted" />
+                  initials(club.leaderName)
                 )}
-              </div>
-              <div className="min-w-0">
+              </span>
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-body font-medium text-heading">{club.leaderName}</div>
                 <div className="text-small text-muted">Club leader</div>
               </div>
+              {/* Students can message the leader; not guests, and not the leader themself. */}
+              {!isGuest && user?.userId !== club.leaderId && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  iconLeft={<MessageCircle size={16} />}
+                  disabled={openingChat}
+                  onClick={messageLeader}
+                >
+                  Message
+                </Button>
+              )}
             </div>
 
             <dl className="flex flex-col gap-3">
@@ -336,6 +367,15 @@ export default function ClubProfilePage() {
       </div>
     </div>
   );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("");
 }
 
 /** Guests can't load memberships or member names, so they get the club and its gallery only. */

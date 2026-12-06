@@ -10,6 +10,8 @@ export interface Club {
   logoUrl: string | null;
   leaderId: string;
   leaderName: string;
+  /** The leader's account photo; null if they have none. */
+  leaderProfileImage?: string | null;
   activeMemberCount: number;
   createdAt: string;
   updatedAt: string;
