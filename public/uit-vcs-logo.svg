@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="21.365000000000002 21.44 157.20000000000002 157.20000000000002" style="max-height: 500px" width="157.20000000000002" height="157.20000000000002">
   <rect transform="rotate(45 100 100)" fill="#017E8B" ry="18" rx="18" height="120" width="120" y="40" x="40"/>
-  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" transform="translate(52,52) scale(4)" fill="#E4E2E2" fill-rule="evenodd"/>
+  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" transform="translate(52,52) scale(4)" fill="#FFFFFF" fill-rule="evenodd"/>
 </svg>
