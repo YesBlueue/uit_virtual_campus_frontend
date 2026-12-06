@@ -12,14 +12,6 @@ function greetingFor(now: Date) {
   return "Good evening";
 }
 
-function formatToday(d: Date) {
-  // Built by part rather than one toLocaleDateString call so the output keeps
-  // the "Tuesday, 2 September" shape regardless of the browser's locale.
-  const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
-  const month = d.toLocaleDateString("en-GB", { month: "long" });
-  return `${weekday}, ${d.getDate()} ${month}`;
-}
-
 // Never fires; the snapshot below only ever changes once, at hydration.
 const noSubscribe = () => () => {};
 
@@ -27,7 +19,7 @@ const noSubscribe = () => () => {};
  * False on the server, true once hydrated.
  *
  * The dashboard is prerendered at build time, so the server's clock and
- * timezone are not the student's — the date has to be read in the browser.
+ * timezone are not the student's — the time has to be read in the browser.
  * useSyncExternalStore is the API for exactly that: it takes a separate server
  * snapshot, so there is no hydration mismatch and no setState in an effect.
  */
@@ -47,10 +39,4 @@ export function Greeting({ name }: { name: string }) {
       {hydrated ? greetingFor(new Date()) : "Hello"}, {name}
     </>
   );
-}
-
-export function TodayDate({ suffix }: { suffix: string }) {
-  const hydrated = useHydrated();
-
-  return <>{hydrated ? `${formatToday(new Date())} • ${suffix}` : suffix}</>;
 }
