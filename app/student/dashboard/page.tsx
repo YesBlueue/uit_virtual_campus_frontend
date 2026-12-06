@@ -6,6 +6,7 @@ import { CalendarClock, CalendarDays, ClipboardCheck, DoorOpen, MapPin, Users } 
 import { useAuth } from "@/components/auth/auth-provider";
 import { EventCard } from "@/components/event-card";
 import { GuestBlur } from "@/components/guest/guest-access";
+import { Greeting, TodayDate } from "@/components/greeting";
 import { PageHeader } from "@/components/shell/page-header";
 import { StatCard } from "@/components/stat-card";
 import { buttonClasses } from "@/components/ui/button";
@@ -231,9 +232,13 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         breadcrumb={["Home", "Dashboard"]}
-        title={isGuest ? "Welcome to UIT Virtual Campus" : `Good morning, ${user?.fullName ?? "Student"}`}
+        title={isGuest ? "Welcome to UIT Virtual Campus" : <Greeting name={user?.fullName ?? "Student"} />}
         description={
-          isGuest ? "Explore the campus map, class timetables, clubs and events." : academicGroupLabel
+          isGuest ? (
+            "Explore the campus map, class timetables, clubs and events."
+          ) : (
+            <TodayDate suffix={academicGroupLabel} />
+          )
         }
       />
 

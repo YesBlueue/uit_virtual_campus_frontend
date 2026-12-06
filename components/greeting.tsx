@@ -2,12 +2,14 @@
 
 import { useSyncExternalStore } from "react";
 
-function greetingFor(hour: number) {
-  if (hour < 5) return "Good night";
+function greetingFor(now: Date) {
+  const hour = now.getHours();
+  if (hour < 5 || hour >= 21) return "Good night";
+  const day = now.getDay(); // 0 = Sunday, 6 = Saturday
+  if (day === 0 || day === 6) return "Happy weekend";
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
-  if (hour < 21) return "Good evening";
-  return "Good night";
+  return "Good evening";
 }
 
 function formatToday(d: Date) {
@@ -42,7 +44,7 @@ export function Greeting({ name }: { name: string }) {
 
   return (
     <>
-      {hydrated ? greetingFor(new Date().getHours()) : "Hello"}, {name}
+      {hydrated ? greetingFor(new Date()) : "Hello"}, {name}
     </>
   );
 }
@@ -50,5 +52,5 @@ export function Greeting({ name }: { name: string }) {
 export function TodayDate({ suffix }: { suffix: string }) {
   const hydrated = useHydrated();
 
-  return <>{hydrated ? `${formatToday(new Date())} · ${suffix}` : suffix}</>;
+  return <>{hydrated ? `${formatToday(new Date())} • ${suffix}` : suffix}</>;
 }
