@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { MapPlaceholder, RoomDetailPopover } from "@/components/campus/map-placeholder";
 import { RoomFilterPanel, RoomMatchList, useFreeRoomCheck } from "@/components/campus/room-filter-panel";
+import type { FocusRequest } from "@/components/campus/room-focus";
+import { FOCUS_ROOM_EVENT, FOCUS_ROOM_PARAM } from "@/lib/campus-map";
 import { Select } from "@/components/ui/select";
 import { getRoom, getRooms } from "@/lib/api/campus";
 import { getUpcomingEvents } from "@/lib/api/events";
@@ -38,6 +40,10 @@ export default function CampusMapPage() {
   const { isGuest } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selected, setSelected] = useState<Room | null>(null);
+  // Set when a room is picked from a search or list (glide to it, ghost the rest);
+  // cleared by a plain click on the map, closing the details, or moving the map.
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const focusKey = useRef(0);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [venueEvents, setVenueEvents] = useState<Event[]>([]);
@@ -157,8 +163,11 @@ export default function CampusMapPage() {
       .finally(() => setVenueEventsLoading(false));
   };
 
-  const selectRoom = (room: Room) => {
+  /** focus: true = glide to the room, false = just select it; omitted = leave the focus as it is. */
+  const selectRoom = (room: Room, focus?: boolean) => {
     setSelected(room);
+    if (focus === true) setFocusRequest({ roomId: room.roomId, key: ++focusKey.current });
+    else if (focus === false) setFocusRequest(null);
     setDetailLoading(true);
     setDetailError(null);
 
@@ -176,6 +185,31 @@ export default function CampusMapPage() {
     if (isEventVenue(room)) loadVenueEvents();
   };
 
+  // A room picked in the header search: arrives as ?room= when coming from
+  // another page, or as an event when the map is already open.
+  const selectRoomRef = useRef(selectRoom);
+  useEffect(() => {
+    selectRoomRef.current = selectRoom;
+  });
+  const pendingRoomId = useRef<number | null>(null);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get(FOCUS_ROOM_PARAM));
+    if (id) {
+      pendingRoomId.current = id;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    const onFocusRoom = (event: globalThis.Event) => selectRoomRef.current((event as CustomEvent<Room>).detail, true);
+    window.addEventListener(FOCUS_ROOM_EVENT, onFocusRoom);
+    return () => window.removeEventListener(FOCUS_ROOM_EVENT, onFocusRoom);
+  }, []);
+  useEffect(() => {
+    const id = pendingRoomId.current;
+    const room = id ? rooms.find((r) => r.roomId === id) : undefined;
+    if (!room) return;
+    pendingRoomId.current = null;
+    selectRoomRef.current(room, true);
+  }, [rooms]);
+
   return (
     <div>
       <PageHeader breadcrumb={["Home", "Campus Map"]} />
@@ -184,16 +218,18 @@ export default function CampusMapPage() {
         height="clamp(560px, 72vh, 720px)"
         rooms={rooms}
         selectedRoomId={selected?.roomId}
-        onSelectRoom={selectRoom}
+        onSelectRoom={(room) => selectRoom(room, false)}
         highlightedRoomIds={highlightedRoomIds}
         buildingOccupancy={buildingOccupancy}
+        focusRequest={focusRequest}
+        onFocusEnd={() => setFocusRequest(null)}
       >
         {/* Phones: leave room on the right for the zoom buttons, and wrap the
             search onto its own line above the dropdown and Filters button. */}
-        <div className="absolute top-4 left-4 z-20 flex w-[640px] max-w-[calc(100%-76px)] flex-col gap-2 md:max-w-[calc(100%-32px)]">
+        <div data-map-obstruction className="absolute top-4 left-4 z-20 flex w-[640px] max-w-[calc(100%-76px)] flex-col gap-2 md:max-w-[calc(100%-32px)]">
           <div className="flex flex-wrap gap-2 md:flex-nowrap">
             <div className="min-w-0 basis-full md:basis-auto md:flex-1">
-              <SearchAutocomplete onSelect={selectRoom} highlightedRoomIds={highlightedRoomIds} />
+              <SearchAutocomplete onSelect={(room) => selectRoom(room, true)} highlightedRoomIds={highlightedRoomIds} />
             </div>
             <div className="min-w-0 flex-1 md:w-52 md:flex-none">
               <Select
@@ -237,7 +273,7 @@ export default function CampusMapPage() {
               rooms={rooms}
               matchIds={highlightedRoomIds}
               slot={freeSlot}
-              onSelect={selectRoom}
+              onSelect={(room) => selectRoom(room, true)}
               onBook={(room) =>
                 router.push(
                   `/student/reservations?roomId=${room.roomId}` +
@@ -256,7 +292,10 @@ export default function CampusMapPage() {
             occupiedRoomIds={occupiedRoomIds ?? undefined}
             onReserve={() => router.push(`/student/reservations?roomId=${selected.roomId}`)}
             onRetry={() => selectRoom(selected)}
-            onClose={() => setSelected(null)}
+            onClose={() => {
+              setSelected(null);
+              setFocusRequest(null);
+            }}
             events={venueEvents}
             eventsLoading={venueEventsLoading}
             eventsError={venueEventsError}

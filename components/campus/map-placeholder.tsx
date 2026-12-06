@@ -15,6 +15,7 @@ import type { AvailabilityConflict } from "@/lib/types/reservations";
 import type { Schedule } from "@/lib/types/timetable";
 import { cn } from "@/lib/utils";
 import type { CampusSceneHandle } from "./campus-scene";
+import type { FocusRequest } from "./room-focus";
 import { MapLoadingChip } from "./map-loading-chip";
 
 const SCHEDULE_WEEKDAYS = ISO_WEEKDAYS.slice(0, 5); // Mon-Fri, out of the 5 the user asked for
@@ -57,6 +58,8 @@ export function MapPlaceholder({
   onSelectRoom,
   highlightedRoomIds,
   buildingOccupancy,
+  focusRequest,
+  onFocusEnd,
   children,
 }: {
   height?: number | string;
@@ -65,12 +68,17 @@ export function MapPlaceholder({
   onSelectRoom?: (room: Room) => void;
   highlightedRoomIds?: Set<number>;
   buildingOccupancy?: Map<number, { free: number; total: number }>;
+  focusRequest?: FocusRequest | null;
+  onFocusEnd?: () => void;
   children?: ReactNode;
 }) {
   const sceneRef = useRef<CampusSceneHandle>(null);
 
   return (
+    // data-map-root: overlays inside marked data-map-obstruction are kept clear
+    // of when the camera aims at a focused room (see room-focus.ts).
     <div
+      data-map-root
       style={{ height }}
       className="relative overflow-hidden rounded-card border border-(--border-default) bg-gray-100"
     >
@@ -82,6 +90,8 @@ export function MapPlaceholder({
           onSelectRoom={onSelectRoom}
           highlightedRoomIds={highlightedRoomIds}
           buildingOccupancy={buildingOccupancy}
+          focusRequest={focusRequest}
+          onFocusEnd={onFocusEnd}
         />
       </div>
       <MapControls
@@ -239,7 +249,10 @@ export function RoomDetailPopover({
   }
 
   return (
-    <div className="absolute right-4 bottom-4 w-80 max-w-[calc(100%-32px)] rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm">
+    <div
+      data-map-obstruction
+      className="absolute right-4 bottom-4 w-80 max-w-[calc(100%-32px)] rounded-card border border-(--border-default) bg-gray-0 p-4 shadow-sm"
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-h3 font-semibold text-heading">{roomDisplayName(room)}</div>

@@ -18,6 +18,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Button } from "@/components/ui/button";
 import { roomDisplayName } from "@/lib/types/campus";
 import { MapLoadingChip } from "./map-loading-chip";
+import { useRoomFocus, type FocusRequest } from "./room-focus";
 import type { Room } from "@/lib/types/campus";
 
 export type CampusSceneHandle = {
@@ -181,10 +182,15 @@ function CampusModel({
   onSelectRoom,
   highlightedRoomIds,
   buildingOccupancy,
+  focusRequest,
+  onFocusEnd,
 }: {
   rooms: Room[];
   selectedRoomId?: number | null;
   onSelectRoom?: (room: Room) => void;
+  /** Glide to this room and ghost everything else (see room-focus.ts). */
+  focusRequest?: FocusRequest | null;
+  onFocusEnd?: () => void;
   /** Rooms to mark with the (green) filter tint — whatever the caller's active filter matches, or undefined/empty for none. */
   highlightedRoomIds?: Set<number>;
   /** Live "N/M reservable rooms free" counts to badge above each building, keyed by buildingId. */
@@ -210,6 +216,19 @@ function CampusModel({
     }
     return map;
   }, [rooms]);
+
+  const focusGroup = useMemo(() => {
+    if (!focusRequest) return null;
+    const room = rooms.find((r) => r.roomId === focusRequest.roomId);
+    return room?.modelObjectId ? (scene.getObjectByName(room.modelObjectId) ?? null) : null;
+  }, [focusRequest, rooms, scene]);
+  const { focused, focusedRef } = useRoomFocus({
+    scene,
+    focusGroup,
+    requestKey: focusRequest?.key ?? null,
+    hiddenWhileFocused: filterMeshesRef,
+    onUserEnd: () => onFocusEnd?.(),
+  });
 
   useEffect(() => {
     scene.traverse((child) => {
@@ -282,8 +301,10 @@ function CampusModel({
       const group = scene.getObjectByName(room.modelObjectId);
       if (group) newOverlayMeshes.push(...createTintOverlays(group, FILTER_TINT_COLOR, 0.35, -2));
     }
+    // Filter changed while a room is in focus: stay hidden until the focus ends.
+    if (focusedRef.current) newOverlayMeshes.forEach((m) => (m.visible = false));
     filterMeshesRef.current = newOverlayMeshes;
-  }, [highlightedRoomIds, rooms, scene]);
+  }, [highlightedRoomIds, rooms, scene, focusedRef]);
 
   return (
     <>
@@ -327,7 +348,9 @@ function CampusModel({
       />
       {hover && <HoverLabel point={hover.point}>{roomDisplayName(hover.room)}</HoverLabel>}
       {hoverBuilding && <HoverLabel point={hoverBuilding.point}>Building {hoverBuilding.buildingNumber}</HoverLabel>}
+      {/* Hidden while a room is in focus, so only the room stands out. */}
       {buildingOccupancy &&
+        !focused &&
         buildingBadgePositions.map(({ buildingNumber, position }) => {
           const occupancy = buildingOccupancy.get(buildingNumber);
           if (!occupancy) return null;
@@ -363,8 +386,14 @@ export const CampusScene = forwardRef<
     onSelectRoom?: (room: Room) => void;
     highlightedRoomIds?: Set<number>;
     buildingOccupancy?: Map<number, { free: number; total: number }>;
+    focusRequest?: FocusRequest | null;
+    /** Focus ended by the user (moving the map, zoom buttons, Recenter); clear the request. */
+    onFocusEnd?: () => void;
   }
->(function CampusScene({ rooms = [], selectedRoomId, onSelectRoom, highlightedRoomIds, buildingOccupancy }, ref) {
+>(function CampusScene(
+  { rooms = [], selectedRoomId, onSelectRoom, highlightedRoomIds, buildingOccupancy, focusRequest, onFocusEnd },
+  ref,
+) {
   const keyLightRef = useRef<DirectionalLight>(null);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const recenterRef = useRef<(() => void) | null>(null);
@@ -401,10 +430,20 @@ export const CampusScene = forwardRef<
     controls.update();
   }
 
+  // The buttons count as the user taking over the map, same as dragging.
   useImperativeHandle(ref, () => ({
-    zoomIn: () => dolly(0.8),
-    zoomOut: () => dolly(1.25),
-    recenter: () => recenterRef.current?.(),
+    zoomIn: () => {
+      onFocusEnd?.();
+      dolly(0.8);
+    },
+    zoomOut: () => {
+      onFocusEnd?.();
+      dolly(1.25);
+    },
+    recenter: () => {
+      onFocusEnd?.();
+      recenterRef.current?.();
+    },
   }));
 
   return (
@@ -459,6 +498,8 @@ export const CampusScene = forwardRef<
               onSelectRoom={onSelectRoom}
               highlightedRoomIds={highlightedRoomIds}
               buildingOccupancy={buildingOccupancy}
+              focusRequest={focusRequest}
+              onFocusEnd={onFocusEnd}
             />
             <RecenterHandle recenterRef={recenterRef} />
           </Bounds>

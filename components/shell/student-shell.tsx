@@ -14,6 +14,7 @@ import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { GuestLockedPage, isGuestPage } from "@/components/guest/guest-access";
 import { getMyClubs } from "@/lib/api/clubs";
 import { formatAcademicGroup } from "@/lib/academic-groups";
+import { FOCUS_ROOM_EVENT, FOCUS_ROOM_PARAM } from "@/lib/campus-map";
 import { NotificationsProvider, useNotifications } from "@/lib/notifications";
 import { MessagesProvider, useMessages } from "@/lib/messages";
 import type { MyClub } from "@/lib/types/clubs";
@@ -103,7 +104,18 @@ function StudentShellContent({ children }: { children: ReactNode }) {
         onNotifications={isGuest ? undefined : () => toggle("notifications")}
         onProfile={() => toggle("profile")}
         onMenu={() => setMobileNavOpen(true)}
-        search={<SearchAutocomplete onSelect={() => router.push("/student/map")} />}
+        search={
+          <SearchAutocomplete
+            onSelect={(room) => {
+              // Opens the room on the map, gliding to it (see app/student/map/page.tsx).
+              if (pathname === "/student/map") {
+                window.dispatchEvent(new CustomEvent(FOCUS_ROOM_EVENT, { detail: room }));
+              } else {
+                router.push(`/student/map?${FOCUS_ROOM_PARAM}=${room.roomId}`);
+              }
+            }}
+          />
+        }
       />
       {menu === "notifications" && (
         <NotificationMenu
