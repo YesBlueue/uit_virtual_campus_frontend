@@ -102,6 +102,12 @@
   --color-icon-muted: var(--icon-muted);
 }
 
+/* Scroll, but no pinch or double-tap zoom of the page (see `viewport` in
+   app/layout.tsx). The 3D map sets its own touch handling and still pinches. */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--color-gray-50);
   color: var(--text-body-color);

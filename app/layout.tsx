@@ -35,8 +35,16 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title, statusBarStyle: "default" },
 };
 
+// The page itself never zooms: it's built as an app, and a pinch on the 3D map
+// that slips off the canvas shouldn't zoom the whole interface. Pinch still
+// zooms the map. iPhones need one more step, in PwaSetup. maximumScale also stops iPhones zooming in on a focused
+// text box (they do for text under 16px).
 export const viewport: Viewport = {
   themeColor: "#017e8b",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
 };
 
 // Registered from a plain script in the page rather than the app bundle, so it starts

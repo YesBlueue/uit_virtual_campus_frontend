@@ -75,6 +75,15 @@ const swEnabled = () => "serviceWorker" in navigator && process.env.NODE_ENV ===
 export function PwaSetup() {
   const pathname = usePathname();
 
+  // iPhones ignore the viewport's userScalable for pinches, so cancel their
+  // pinch-zoom gesture directly (see `viewport` in app/layout.tsx). The 3D
+  // map's pinch uses pointer events, which this leaves alone.
+  useEffect(() => {
+    const block = (e: globalThis.Event) => e.preventDefault();
+    document.addEventListener("gesturestart", block, { passive: false });
+    return () => document.removeEventListener("gesturestart", block);
+  }, []);
+
   // Save the pages viewed (and the app files loaded) so they open offline next time.
   useEffect(() => {
     if (!swEnabled()) return;
