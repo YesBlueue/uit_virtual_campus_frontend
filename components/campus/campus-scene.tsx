@@ -11,6 +11,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   Vector3,
+  type Material,
+  type MeshStandardMaterial,
   type DirectionalLight,
   type Object3D,
 } from "three";
@@ -112,6 +114,39 @@ function createTintOverlays(group: Object3D, color: string, opacity: number, pol
     child.add(overlayMesh);
     return overlayMesh;
   });
+}
+
+/**
+ * Blockbench exports every material with alphaMode MASK (cut-out), so a
+ * texture painted half-transparent in Blockbench (railings, glass) renders
+ * fully solid. Turn such materials into real alpha blending. Detected from
+ * the texture's pixels, so it keeps working after any re-export.
+ * Returns whether the material was made see-through.
+ */
+function makeSeeThroughIfTranslucent(material: Material): boolean {
+  const map = (material as MeshStandardMaterial).map;
+  const image = map?.image as CanvasImageSource & { width?: number; height?: number } | undefined;
+  if (!image?.width || !image.height) return false;
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return false;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let translucent = false;
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] > 0 && pixels[i] < 255) {
+      translucent = true;
+      break;
+    }
+  }
+  if (!translucent) return false;
+  material.transparent = true;
+  material.alphaTest = 0;
+  material.depthWrite = false;
+  material.needsUpdate = true;
+  return true;
 }
 
 function removeTintOverlays(meshes: Mesh[]) {
@@ -231,9 +266,17 @@ function CampusModel({
   });
 
   useEffect(() => {
+    const seeThrough = new Map<Material, boolean>();
     scene.traverse((child) => {
       if (child instanceof Mesh) {
-        child.castShadow = true;
+        const materials: Material[] = Array.isArray(child.material) ? child.material : [child.material];
+        let glassy = false;
+        for (const material of materials) {
+          if (!seeThrough.has(material)) seeThrough.set(material, makeSeeThroughIfTranslucent(material));
+          glassy ||= seeThrough.get(material)!;
+        }
+        // A see-through railing casting a solid shadow looks wrong.
+        child.castShadow = !glassy;
         child.receiveShadow = true;
       }
     });
