@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getPostLoginPath } from "@/lib/auth/routing";
+import { hasSavedSession } from "@/lib/auth/supabase";
+
+const noSubscribe = () => () => {};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,6 +75,25 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   };
+
+  // Already signed in on this device: the app opens here, and while the sleeping
+  // backend wakes up the form looked like a sign-out. Show that we're signing in.
+  const savedSession = useSyncExternalStore(noSubscribe, hasSavedSession, () => false);
+  if (loading && savedSession && !submitting && !verifyingEmail) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
+        <div
+          role="status"
+          className="flex w-[400px] max-w-full flex-col items-center gap-4 rounded-card border border-(--border-default) bg-gray-0 p-8 text-center"
+        >
+          <Logo />
+          <Loader2 size={24} className="animate-spin text-brand-500" />
+          <p className="text-body font-medium text-heading">Signing you in…</p>
+          {slow && <p className="text-small text-muted">The server is waking up. This can take up to a minute.</p>}
+        </div>
+      </div>
+    );
+  }
 
   if (verifyingEmail) {
     return (

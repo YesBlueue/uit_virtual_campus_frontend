@@ -23,6 +23,20 @@ const fetchWithAuthTimeout: typeof fetch = (input, init) => {
   return fetch(input, { ...init, signal: AbortSignal.timeout(30_000) });
 };
 
+function authStorageKey(): string {
+  const supabaseUrl = requiredPublicEnv("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL);
+  return `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+}
+
+/** True when this device has a saved sign-in (it may still need renewing). */
+export function hasSavedSession(): boolean {
+  try {
+    return !!localStorage.getItem(authStorageKey());
+  } catch {
+    return false;
+  }
+}
+
 export function getSupabaseClient(): SupabaseClient {
   if (browserClient) return browserClient;
 
@@ -45,7 +59,7 @@ export function getSupabaseClient(): SupabaseClient {
         detectSessionInUrl: true,
         // Same key as before the proxy (it's normally derived from the URL), so
         // people who are already signed in stay signed in.
-        storageKey: `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`,
+        storageKey: authStorageKey(),
       },
       global: { fetch: fetchWithAuthTimeout },
     },
