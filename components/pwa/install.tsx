@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Download, Share, SquarePlus, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { CAMPUS_MODEL_URL } from "@/lib/campus-model";
 
 /** Chrome/Edge/Samsung Internet only; not in the DOM typings. */
 type BeforeInstallPromptEvent = Event & {
@@ -61,10 +62,10 @@ function warmServiceWorker() {
     // Save the 3D model if this page already loaded it (maybe before the worker
     // could), and up front in installed apps, so the map works offline even
     // before it was ever opened.
-    const model = isStandalone() || loaded.includes(`${location.origin}/campus.glb`);
+    const model = isStandalone() || loaded.includes(`${location.origin}${CAMPUS_MODEL_URL}`);
     const pages = [...visitedPages].filter((p) => !sentPages.has(p));
     pages.forEach((p) => sentPages.add(p));
-    target.postMessage({ type: "warm", assets, pages, model });
+    target.postMessage({ type: "warm", assets, pages, model: model ? CAMPUS_MODEL_URL : false });
   });
 }
 

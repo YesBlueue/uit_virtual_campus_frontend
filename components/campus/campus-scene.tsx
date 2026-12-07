@@ -22,6 +22,7 @@ import { roomDisplayName } from "@/lib/types/campus";
 import { MapLoadingChip } from "./map-loading-chip";
 import { useRoomFocus, type FocusRequest } from "./room-focus";
 import type { Room } from "@/lib/types/campus";
+import { CAMPUS_MODEL_URL } from "@/lib/campus-model";
 
 export type CampusSceneHandle = {
   zoomIn: () => void;
@@ -231,7 +232,7 @@ function CampusModel({
   /** Live "N/M reservable rooms free" counts to badge above each building, keyed by buildingId. */
   buildingOccupancy?: Map<number, { free: number; total: number }>;
 }) {
-  const { scene } = useGLTF("/campus.glb");
+  const { scene } = useGLTF(CAMPUS_MODEL_URL);
   const hoverGroupRef = useRef<Object3D | null>(null);
   const hoverMeshesRef = useRef<Mesh[]>([]);
   const [hover, setHover] = useState<{ room: Room; point: Vector3 } | null>(null);
@@ -563,4 +564,4 @@ export const CampusScene = forwardRef<
   );
 });
 
-useGLTF.preload("/campus.glb");
+useGLTF.preload(CAMPUS_MODEL_URL);

@@ -3,8 +3,10 @@
 // Offline support covers the app itself and the 3D campus map, nothing more:
 //   - App code (/_next/static): hashed file names never change, so cache-first.
 //   - Pages: network-first. The last copy of each page is the offline fallback.
-//   - campus.glb: served from the cache; a cheap HEAD request checks for a new
-//     version in the background and downloads it only when it changed.
+//   - The 3D model (/campus*.glb, see lib/campus-model.ts): served from the
+//     cache; a cheap HEAD request checks for a changed file in the background.
+//     A new model gets a new file name, which is never in the cache, so it is
+//     downloaded at once and the old model is dropped.
 //   - Icons, logo, fonts: stale-while-revalidate.
 // API data, Supabase (auth, storage) and RSC navigation payloads are never
 // cached: bookings, timetables and messages must always be live.
@@ -15,7 +17,8 @@ const MODEL_CACHE = "uitvc-model"; // Not versioned: a new SW must not throw awa
 const CURRENT = [STATIC_CACHE, PAGES_CACHE, MODEL_CACHE];
 
 const OFFLINE_URL = "/offline.html";
-const MODEL_URL = "/campus.glb";
+// Any model file name: /campus.glb, /campus-v2.glb, …
+const MODEL_PATH = /^\/campus(-[\w-]+)?\.glb$/;
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png"];
 // Old builds' chunks pile up after every deploy; keep the newest ones only.
 const MAX_STATIC_ENTRIES = 400;
@@ -43,8 +46,8 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));
-  } else if (url.pathname === MODEL_URL) {
-    event.respondWith(cachedModel(event));
+  } else if (MODEL_PATH.test(url.pathname)) {
+    event.respondWith(cachedModel(event, url.pathname));
   } else if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request));
   } else if (/\.(png|svg|ico|webp|jpg|woff2?|webmanifest)$/.test(url.pathname) || url.pathname === "/manifest.webmanifest") {
@@ -60,6 +63,7 @@ self.addEventListener("message", (event) => {
   event.waitUntil(warm(data));
 });
 
+// `model` is the model's path (e.g. "/campus-v2.glb"), or false.
 async function warm({ assets = [], pages = [], model = false }) {
   const statics = await caches.open(STATIC_CACHE);
   await Promise.all(
@@ -80,10 +84,15 @@ async function warm({ assets = [], pages = [], model = false }) {
       }
     }),
   );
-  if (model) {
+  if (typeof model === "string" && MODEL_PATH.test(model)) {
     const modelCache = await caches.open(MODEL_CACHE);
-    if (!(await modelCache.match(MODEL_URL))) {
-      await modelCache.add(MODEL_URL).catch(() => {});
+    if (!(await modelCache.match(model))) {
+      try {
+        const res = await fetch(model);
+        if (res.ok && res.status === 200) await saveModel(modelCache, model, res);
+      } catch {
+        // Offline; try again on a later visit.
+      }
     }
   }
   await trimStatic();
@@ -126,24 +135,24 @@ async function staleWhileRevalidate(request, event) {
   return update;
 }
 
-async function cachedModel(event) {
+async function cachedModel(event, path) {
   const cache = await caches.open(MODEL_CACHE);
-  const hit = await cache.match(MODEL_URL);
+  const hit = await cache.match(path);
   if (!hit) {
     const res = await fetch(event.request);
-    if (res.ok && res.status === 200) cache.put(MODEL_URL, res.clone());
+    if (res.ok && res.status === 200) event.waitUntil(saveModel(cache, path, res.clone()));
     return res;
   }
   // Serve the saved model now; replace it in the background if the server has a newer one.
   event.waitUntil(
     (async () => {
       try {
-        const head = await fetch(MODEL_URL, { method: "HEAD", cache: "no-store" });
+        const head = await fetch(path, { method: "HEAD", cache: "no-store" });
         const now = head.headers.get("etag") || head.headers.get("last-modified");
         const saved = hit.headers.get("etag") || hit.headers.get("last-modified");
         if (head.ok && now && now !== saved) {
-          const fresh = await fetch(MODEL_URL, { cache: "no-store" });
-          if (fresh.ok) await cache.put(MODEL_URL, fresh);
+          const fresh = await fetch(path, { cache: "no-store" });
+          if (fresh.ok) await cache.put(path, fresh);
         }
       } catch {
         // Offline; keep the saved model.
@@ -151,6 +160,13 @@ async function cachedModel(event) {
     })(),
   );
   return hit;
+}
+
+// Keeps only one model: saving a new file name drops the old one (5+ MB each).
+async function saveModel(cache, path, res) {
+  await cache.put(path, res);
+  const keys = await cache.keys();
+  await Promise.all(keys.filter((k) => new URL(k.url).pathname !== path).map((k) => cache.delete(k)));
 }
 
 // Pages are keyed by path only: /login?next=... is the same page as /login.
