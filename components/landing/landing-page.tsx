@@ -148,7 +148,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
       </nav>
 
       <header
-        className="relative overflow-hidden pt-3.5 pb-7 max-md:pt-5 max-md:pb-8"
+        className="relative overflow-x-clip pt-3.5 pb-7 max-md:pt-5 max-md:pb-8"
         style={{ background: "linear-gradient(#fff, var(--color-brand-50) 55%, var(--color-brand-50) 75%, #fff)" }}
       >
         {/* The dots fade out towards the bottom, so the hero runs into the white section below. */}

@@ -263,7 +263,9 @@ function disposeRenderer(renderer: WebGLRenderer) {
 export type HeroHover = { id: string; x: number; y: number } | null;
 
 type Floor = { k: number; items: { node: Object3D; y: number }[]; base: number; offset: number; goal: number };
-type Building = { floors: Floor[]; gap: number; shafts: Object3D[]; restBox: Box3 };
+/** An elevator shaft at rest: its height, and where its base sits in its own frame (for stretching). */
+type Shaft = { node: Object3D; y: number; height: number; localBase: number };
+type Building = { floors: Floor[]; gap: number; shafts: Shaft[]; restBox: Box3 };
 
 /**
  * The canvas spans the picture plus `extraTop` (a share of the picture's height) above it,
@@ -275,7 +277,8 @@ export async function createHero(
   options: {
     rooms: RoomLabels;
     extraTop: number;
-    intro: boolean;
+    /** Play the floors-rise intro. A function is asked once, when the model is ready. */
+    intro: boolean | (() => boolean);
     onHover: (hover: HeroHover) => void;
     avoid?: () => DOMRect | null;
   },
@@ -333,7 +336,12 @@ export async function createHero(
     buildings.set(+match[1], {
       floors,
       gap: floorHeight * 0.6,
-      shafts: child.children.filter((c) => /elevator_shaft/.test(c.name)),
+      shafts: child.children
+        .filter((c) => /elevator_shaft/.test(c.name))
+        .map((node) => {
+          const box = new Box3().setFromObject(node);
+          return { node, y: node.position.y, height: box.max.y - box.min.y, localBase: node.worldToLocal(box.min.clone()).y };
+        }),
       restBox: new Box3().setFromObject(child),
     });
   }
@@ -379,23 +387,50 @@ export async function createHero(
   };
 
   // Floors rise: every floor above the ground drops into place, building by building.
+  const order = [...buildings.values()];
+  /** When floor k of building b starts dropping (seconds into the intro); each drop takes 0.5 s. */
+  const dropStart = (b: Building, k: number) => 0.15 + (k - 2) * 0.22 + order.indexOf(b) * 0.07;
+  const dropOffset = (b: Building, s: number) => b.gap * 6 * (1 - easeOut(s));
+  const floorAt = (b: Building, y: number) => [...b.floors].reverse().find((f) => f.base <= y + 0.01) ?? b.floors[0];
+
+  // The elevator shafts, stairs, landings and bridge drop too, each landing with the floor it
+  // reaches in the later of the buildings it joins: shafts and stairs with the top floor, the
+  // bridge with its own floor.
+  const byNumber = (...ns: number[]) => ns.map((n) => buildings.get(n)).filter((b): b is Building => !!b);
+  const extras: { node: Object3D; y: number; start: number; building: Building }[] = [];
+  const addExtra = (node: Object3D | undefined, joins: Building[], byBase = false) => {
+    if (!node || !joins.length) return;
+    const box = new Box3().setFromObject(node);
+    const height = byBase ? box.min.y : box.max.y - 0.5;
+    const start = Math.max(...joins.map((b) => dropStart(b, Math.max(2, floorAt(b, height).k))));
+    extras.push({ node, y: node.position.y, start, building: joins[0] });
+  };
+  for (const [n, b] of buildings) for (const shaft of b.shafts) addExtra(shaft.node, byNumber(n));
+  for (const name of ["Stairs_B1_B2", "Landings_B1_B2"]) addExtra(root.getObjectByName(name), byNumber(1, 2));
+  for (const name of ["Stairs_B4_B3", "Landings_B4_B3"]) addExtra(root.getObjectByName(name), byNumber(4, 3));
+  addExtra(root.getObjectByName("Bridge_Floor5"), order, true);
+
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let introStart = options.intro && !reduceMotion ? performance.now() : null;
+  const wantsIntro = typeof options.intro === "function" ? options.intro() : options.intro;
+  let introStart = wantsIntro && !reduceMotion ? performance.now() : null;
   const runIntro = (now: number) => {
     if (introStart === null) return;
     const t = (now - introStart) / 1000;
     let done = true;
-    let i = 0;
-    for (const building of buildings.values()) {
+    for (const building of order) {
       for (const floor of building.floors) {
         if (floor.k === 1) continue;
-        const s = MathUtils.clamp((t - 0.15 - (floor.k - 2) * 0.22 - i * 0.07) / 0.5, 0, 1);
-        floor.offset = building.gap * 6 * (1 - easeOut(s));
+        const s = MathUtils.clamp((t - dropStart(building, floor.k)) / 0.5, 0, 1);
+        floor.offset = dropOffset(building, s);
         for (const item of floor.items) item.node.visible = s > 0;
         if (s < 1) done = false;
       }
-      for (const shaft of building.shafts) shaft.visible = done;
-      i++;
+    }
+    for (const extra of extras) {
+      const s = MathUtils.clamp((t - extra.start) / 0.5, 0, 1);
+      extra.node.position.y = extra.y + dropOffset(extra.building, s);
+      extra.node.visible = s > 0;
+      if (s < 1) done = false;
     }
     if (done) introStart = null;
   };
@@ -473,7 +508,6 @@ export async function createHero(
     hoverTick(now);
     let floorsMoved = introRunning;
     for (const building of buildings.values()) {
-      let open = false;
       for (const floor of building.floors) {
         if (introStart === null && floor.offset !== floor.goal) {
           floor.offset += (floor.goal - floor.offset) * Math.min(1, dt * 9);
@@ -481,9 +515,16 @@ export async function createHero(
           floorsMoved = true;
         }
         if (floorsMoved) for (const item of floor.items) item.node.position.y = item.y + floor.offset;
-        if (floor.offset > 0.05) open = true;
       }
-      if (introStart === null) for (const shaft of building.shafts) shaft.visible = !open;
+      // A lifted building's shafts stretch to keep reaching its top floor.
+      if (introStart === null && floorsMoved) {
+        const top = building.floors.at(-1)?.offset ?? 0;
+        for (const shaft of building.shafts) {
+          const k = (shaft.height + top) / shaft.height;
+          shaft.node.scale.y = k;
+          shaft.node.position.y = shaft.y + shaft.localBase * (1 - k); // keep the base on the ground
+        }
+      }
     }
     animating = floorsMoved;
     if (floorsMoved) {

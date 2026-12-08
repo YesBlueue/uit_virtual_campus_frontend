@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 /** How far the hero's canvas reaches above the picture (a share of its height): room for lifted floors. */
 const EXTRA_TOP = 0.35;
 
+/** How long the hero waits on the live model before showing the finished picture instead. */
+const INTRO_WAIT_MS = 3000;
+
 /** Live 3D only on computers with a mouse; phones and tablets keep the pictures. */
 function wantsLive() {
   return window.matchMedia("(hover: hover) and (pointer: fine)").matches && window.innerWidth >= 768;
@@ -25,12 +28,18 @@ function newCanvas(parent: HTMLElement, className: string) {
   return canvas;
 }
 
+/** The model's shadow: a blurred dark copy of its picture. */
+const SHADOW = "pointer-events-none absolute inset-x-0 top-[28px] h-auto w-full brightness-0 blur-[18px] transition-opacity";
+
 const LABEL_ABOVE = "translate(-50%, calc(-100% - 12px))";
 const LABEL_BELOW = "translate(-50%, 16px)";
 
 /**
- * The hero model. The picture shows at once; on a computer the live model then
- * fades in over it, framed identically: hover a room for its number and name,
+ * The hero model. Phones (and reduced motion) show the finished picture. On a
+ * computer the picture starts with only the ground floors standing, the intro's
+ * first frame; the live model takes over from it and the floors rise. If the model
+ * isn't ready within INTRO_WAIT_MS, the finished picture fades in and the live model
+ * later appears over it without the intro. Live, it's framed identically: hover a room for its number and name,
  * hover a building to lift its floors apart. `avoidRef` is the card above the
  * model: lifted floors stop below it, and a label that would run into it shows
  * under its room instead.
@@ -39,6 +48,7 @@ export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: Re
   const holderRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
+  const [late, setLate] = useState(false); // gave up waiting: the finished picture shows
   const [hover, setHover] = useState<HeroHover>(null);
 
   useEffect(() => {
@@ -48,11 +58,21 @@ export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: Re
     let cancelled = false;
     let hero: Awaited<ReturnType<typeof import("./campus-3d").createHero>> | null = null;
     let observer: IntersectionObserver | null = null;
+    let started = false;
+    let gaveUp = false;
+    const wait = window.setTimeout(() => {
+      if (started) return;
+      gaveUp = true;
+      setLate(true);
+    }, INTRO_WAIT_MS);
     import("./campus-3d")
       .then(({ createHero }) => createHero(canvas, {
           rooms,
           extraTop: EXTRA_TOP,
-          intro: true,
+          intro: () => {
+            started = true;
+            return !gaveUp; // the finished picture is showing: rising floors would undo it
+          },
           onHover: setHover,
           avoid: () => avoidRef?.current?.getBoundingClientRect() ?? null,
         }),)
@@ -63,9 +83,10 @@ export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: Re
         observer = new IntersectionObserver(([entry]) => created.setRunning(entry.isIntersecting));
         observer.observe(canvas);
       })
-      .catch(() => {}); // no WebGL, or the model didn't load: the picture stays
+      .catch(() => setLate(true)); // no WebGL, or the model didn't load: the finished picture
     return () => {
       cancelled = true;
+      window.clearTimeout(wait);
       observer?.disconnect();
       hero?.dispose();
       canvas.remove();
@@ -96,7 +117,18 @@ export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: Re
         width={1600}
         height={727}
         sizes="(max-width: 768px) 100vw, 1000px"
-        className="pointer-events-none absolute inset-x-0 top-[28px] h-auto w-full opacity-30 brightness-0 blur-[18px]"
+        className={cn(SHADOW, "opacity-30 duration-[1800ms]", !live && !late && "live-intro:opacity-0")}
+      />
+      {/* While only the ground stands, its shadow; it gives way as the floors rise. */}
+      <Image
+        src="/landing/campus-ground.webp"
+        alt=""
+        aria-hidden
+        width={1600}
+        height={727}
+        loading="eager"
+        sizes="1000px"
+        className={cn(SHADOW, "hidden duration-[1800ms] live-intro:block", live || late ? "opacity-0" : "opacity-30")}
       />
       <Image
         src="/landing/campus-hero.webp"
@@ -105,7 +137,25 @@ export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: Re
         height={727}
         priority
         sizes="(max-width: 768px) 100vw, 1000px"
-        className={cn("relative h-auto w-full transition-opacity duration-700", live && "md:opacity-0")}
+        className={cn(
+          "relative h-auto w-full transition-opacity duration-700",
+          live && "md:opacity-0 md:delay-700",
+          !live && !late && "live-intro:opacity-0",
+        )}
+      />
+      {/* The intro's first frame, until the live model takes over (computers only). */}
+      <Image
+        src="/landing/campus-ground.webp"
+        alt=""
+        aria-hidden
+        width={1600}
+        height={727}
+        loading="eager" // not preloaded: phones never show it
+        sizes="1000px"
+        className={cn(
+          "pointer-events-none absolute inset-0 hidden h-auto w-full transition-opacity duration-700 live-intro:block",
+          (live || late) && "opacity-0 delay-700", // once what replaces it has faded in
+        )}
       />
       <div
         ref={holderRef}
