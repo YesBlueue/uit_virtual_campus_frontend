@@ -4,7 +4,23 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Clock, Globe, PartyPopper, Search, Smartphone, Users } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarDays,
+  ChevronRight,
+  Database,
+  DoorOpen,
+  Globe,
+  MapPin,
+  MessageCircle,
+  Monitor,
+  PartyPopper,
+  Search,
+  Server,
+  Smartphone,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { isStandalone, useInstallApp } from "@/components/pwa/install";
 import { Logo } from "@/components/shell/logo";
@@ -41,6 +57,39 @@ const WAYS: { id: Device; name: string; action: string; icon: (cls: string) => R
   { id: "iphone", name: "iPhone", action: "Add to Home Screen", icon: (c) => <Smartphone className={c} aria-hidden /> },
   { id: "web", name: "Browser", action: "Open it now →", icon: (c) => <Globe className={c} aria-hidden /> },
 ];
+
+const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: MapPin, title: "Interactive 3D Map", text: "Find any room in 3D by name or number, then fly straight to it on the map." },
+  { icon: DoorOpen, title: "Live Room Availability", text: "Rooms free right now, worked out from timetables and approved bookings." },
+  { icon: CalendarDays, title: "Class Timetables", text: "See your own weekly timetable, or look up the timetable of any class." },
+  { icon: CalendarCheck, title: "Room Booking", text: "Request a room online and get notified as soon as it is approved." },
+  { icon: Users, title: "Student Clubs", text: "Browse club profiles, photo galleries and contacts, and join a club." },
+  { icon: PartyPopper, title: "Campus Events", text: "University and club events in one list, with the time and the place." },
+  { icon: MessageCircle, title: "Messages & Alerts", text: "Chat with other students, and get alerts for your bookings and events." },
+  { icon: Smartphone, title: "Works on Any Phone", text: "Install it straight from the browser, with no app store download needed." },
+];
+
+/** The poster's numbers. The room count comes from the room labels; the rest are as of December 2026. */
+const COUNTS = [
+  { value: "725", label: "timetable entries" },
+  { value: "107", label: "subjects" },
+  { value: "7", label: "student clubs" },
+];
+
+const STACK: { icon: LucideIcon; title: string; lines: string[]; host: string }[] = [
+  { icon: Monitor, title: "Web App", lines: ["Next.js · React", "Three.js 3D"], host: "on Vercel" },
+  { icon: Server, title: "REST API", lines: ["Spring Boot", "Java 21"], host: "on Render" },
+  { icon: Database, title: "Data & Sign-in", lines: ["PostgreSQL", "Supabase Auth"], host: "on Supabase" },
+];
+
+const TEAM = [
+  { name: "Thaw Thaw Tun", initials: "TT", role: "Knowledge Engineering" },
+  { name: "Kaung Set Thar", initials: "KS", role: "Software Engineering" },
+];
+
+const WRAP = "mx-auto w-[min(1160px,100%-40px)]";
+const H2 = "text-center text-[30px] leading-tight font-semibold tracking-[-0.01em] text-heading";
+const SUB = "mx-auto mt-1.5 max-w-[680px] text-center text-[16px] text-secondary";
 
 /** The room the "See it on the map" step flies to. */
 const STEP_ROOM = { id: "room_325", number: "325" };
@@ -100,11 +149,17 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
 
       <header
         className="relative overflow-hidden pt-3.5 pb-7 max-md:pt-5 max-md:pb-8"
-        style={{
-          background:
-            "radial-gradient(circle at 1px 1px, var(--color-brand-200) 1px, transparent 1.5px) 0 0 / 22px 22px, linear-gradient(#fff, var(--color-brand-50))",
-        }}
+        style={{ background: "linear-gradient(#fff, var(--color-brand-50) 55%, var(--color-brand-50) 75%, #fff)" }}
       >
+        {/* The dots fade out towards the bottom, so the hero runs into the white section below. */}
+        <div
+          aria-hidden
+          className="absolute inset-0"
+          style={{
+            background: "radial-gradient(circle at 1px 1px, var(--color-brand-200) 1px, transparent 1.5px) 0 0 / 22px 22px",
+            maskImage: "linear-gradient(#000 60%, transparent)",
+          }}
+        />
         {/* Keeps the dots out from behind the headline. */}
         <div
           aria-hidden
@@ -162,9 +217,32 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
         </div>
       </header>
 
+      <section className="py-[72px] max-md:py-14">
+        <div className={WRAP}>
+          <h2 className={H2}>Everything for campus life</h2>
+          <p className={SUB}>
+            A web app that brings the whole UIT campus to your phone. Explore every building in 3D, find any room, see
+            what&apos;s free right now, and keep up with classes, clubs and events, all in one place.
+          </p>
+          <ul className="mt-10 grid grid-cols-2 gap-x-14 gap-y-[26px] max-md:grid-cols-1 max-md:gap-y-5">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-3.5">
+                <span className="grid size-[42px] shrink-0 place-items-center rounded-full bg-brand-50">
+                  <Icon size={22} strokeWidth={1.8} className="text-brand-600" aria-hidden />
+                </span>
+                <span>
+                  <h3 className="text-[18px] leading-snug font-semibold text-heading">{title}</h3>
+                  <p className="mt-0.5 text-[15px] leading-[1.45] text-secondary">{text}</p>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className="border-t border-gray-100 bg-gray-50 py-[72px] max-md:py-14">
-        <div className="mx-auto w-[min(1160px,100%-40px)]">
-          <h2 className="text-center text-[30px] leading-tight font-semibold tracking-[-0.01em] text-heading">How it works</h2>
+        <div className={WRAP}>
+          <h2 className={H2}>How it works</h2>
           <p className="mt-1.5 text-center text-[16px] text-secondary">
             From &ldquo;where is it?&rdquo; to a booked room in under a minute.
           </p>
@@ -206,20 +284,52 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
               </div>
             </Step>
           </div>
-          <div className="mt-7 flex flex-wrap justify-center gap-2.5">
-            {[
-              { icon: CalendarDays, label: "Timetable" },
-              { icon: Clock, label: "Free rooms" },
-              { icon: PartyPopper, label: "Events" },
-              { icon: Users, label: "Clubs" },
-            ].map(({ icon: Icon, label }) => (
-              <span
-                key={label}
-                className="inline-flex items-center gap-2 rounded-full border border-(--border-default) bg-gray-0 px-4 py-2 text-[14.5px]"
-              >
-                <Icon size={17} className="text-brand-600" aria-hidden />
-                {label}
-              </span>
+        </div>
+      </section>
+
+      <div className="bg-brand-600 py-11 text-white">
+        <dl className={cn(WRAP, "grid grid-cols-4 max-md:grid-cols-2 max-md:gap-y-6")}>
+          {[{ value: String(Object.keys(rooms).length), label: "rooms in 3D" }, ...COUNTS].map(({ value, label }, i) => (
+            <div
+              key={label}
+              className={cn("flex flex-col-reverse px-3 text-center", i > 0 && "border-l border-white/20", i === 2 && "max-md:border-0")}
+            >
+              <dt className="mt-2 text-[15px] text-brand-100">{label}</dt>
+              <dd className="text-[44px] leading-none font-semibold tracking-[-0.02em] max-md:text-[36px]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <section className="py-[72px] max-md:py-14">
+        <div className={WRAP}>
+          <span className="mb-2 block text-center text-[13px] font-semibold tracking-[0.08em] text-brand-600 uppercase">About</span>
+          <h2 className={H2}>Built by UIT students</h2>
+          <p className={SUB}>A final-year project at the University of Information Technology.</p>
+          <div className="mt-7 flex justify-center gap-12 max-md:flex-col max-md:items-center max-md:gap-4">
+            {TEAM.map((person) => (
+              <div key={person.name} className="flex items-center gap-3">
+                <span className="grid size-11 place-items-center rounded-full bg-brand-500 font-semibold text-white">{person.initials}</span>
+                <span className="flex flex-col">
+                  <span className="font-semibold text-heading">{person.name}</span>
+                  <span className="text-[14px] text-muted">{person.role}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 flex items-center gap-3 max-md:flex-col">
+            {STACK.map(({ icon: Icon, title, lines, host }, i) => (
+              <div key={title} className="contents">
+                {i > 0 && <ChevronRight size={20} className="shrink-0 text-brand-500 max-md:rotate-90" aria-hidden />}
+                <div className="flex-1 rounded-2xl border border-(--border-default) bg-gray-0 p-[18px] text-center max-md:w-full">
+                  <Icon size={26} strokeWidth={1.8} className="mx-auto mb-1.5 text-brand-600" aria-hidden />
+                  <span className="block text-[18px] font-semibold text-heading">{title}</span>
+                  {lines.map((line) => (
+                    <span key={line} className="block text-[14.5px] leading-snug text-secondary">{line}</span>
+                  ))}
+                  <span className="mt-1 block text-[14px] font-semibold text-brand-600">{host}</span>
+                </div>
+              </div>
             ))}
           </div>
         </div>
