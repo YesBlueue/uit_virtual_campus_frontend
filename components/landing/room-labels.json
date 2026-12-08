@@ -1,0 +1,470 @@
+{
+ "room_111": {
+  "number": "111",
+  "name": "Department of Student Affairs"
+ },
+ "room_112": {
+  "number": "112",
+  "name": "Boardroom"
+ },
+ "room_113": {
+  "number": "113",
+  "name": "Room 113"
+ },
+ "room_121": {
+  "number": "121",
+  "name": "Lecture Hall"
+ },
+ "room_122": {
+  "number": "122",
+  "name": "Room 122"
+ },
+ "room_123": {
+  "number": "123",
+  "name": "Department of Campus & Department of Maintenance Engineering"
+ },
+ "room_131": {
+  "number": "131",
+  "name": "IMCEITS (India-Myanmar Centre for Enhancement of IT Skills)"
+ },
+ "room_132": {
+  "number": "132",
+  "name": "Room 132"
+ },
+ "room_133": {
+  "number": "133",
+  "name": "Information Technology Supporting and Maintenance"
+ },
+ "room_134": {
+  "number": "134",
+  "name": "Room 134"
+ },
+ "room_135": {
+  "number": "135",
+  "name": "Room 135"
+ },
+ "room_141": {
+  "number": "141",
+  "name": "Room 141"
+ },
+ "room_142": {
+  "number": "142",
+  "name": "Room 142"
+ },
+ "room_143": {
+  "number": "143",
+  "name": "Center of Information Technology Training"
+ },
+ "room_144": {
+  "number": "144",
+  "name": "Room 144"
+ },
+ "room_145": {
+  "number": "145",
+  "name": "Room 145"
+ },
+ "room_146": {
+  "number": "146",
+  "name": "Room 146"
+ },
+ "room_151": {
+  "number": "151",
+  "name": "AIRIC (AI Research and Innovation Center)"
+ },
+ "room_152": {
+  "number": "152",
+  "name": "Seminar Room"
+ },
+ "room_153": {
+  "number": "153",
+  "name": "Faculty Room"
+ },
+ "room_154": {
+  "number": "154",
+  "name": "Room 154"
+ },
+ "room_155": {
+  "number": "155",
+  "name": "Room 155"
+ },
+ "room_161": {
+  "number": "161",
+  "name": "Department of Administration"
+ },
+ "room_162": {
+  "number": "162",
+  "name": "Pro-Rector"
+ },
+ "room_163": {
+  "number": "163",
+  "name": "Rector"
+ },
+ "room_164": {
+  "number": "164",
+  "name": "Rector Office"
+ },
+ "room_165": {
+  "number": "165",
+  "name": "Department of Finance"
+ },
+ "room_166": {
+  "number": "166",
+  "name": "Room 166"
+ },
+ "room_212B": {
+  "number": "212(B)",
+  "name": "Pro-Rector"
+ },
+ "room_213": {
+  "number": "213",
+  "name": "Lecture Theater 1"
+ },
+ "room_214": {
+  "number": "214",
+  "name": "Lecture Theater 2"
+ },
+ "room_215": {
+  "number": "215",
+  "name": "Lecture Theater 3"
+ },
+ "room_231": {
+  "number": "231",
+  "name": "Machine Room 1"
+ },
+ "room_232": {
+  "number": "232",
+  "name": "Machine Room 2"
+ },
+ "room_233": {
+  "number": "233",
+  "name": "Machine Room 3"
+ },
+ "room_234": {
+  "number": "234",
+  "name": "Machine Room 4"
+ },
+ "room_235": {
+  "number": "235",
+  "name": "Machine Room 5"
+ },
+ "room_236": {
+  "number": "236",
+  "name": "Machine Room 6"
+ },
+ "room_241": {
+  "number": "241",
+  "name": "Department of Languages (English)"
+ },
+ "room_242": {
+  "number": "242",
+  "name": "Fujitsu Lab"
+ },
+ "room_243": {
+  "number": "243",
+  "name": "Server Room"
+ },
+ "room_244": {
+  "number": "244",
+  "name": "English Language Lab 1"
+ },
+ "room_245": {
+  "number": "245",
+  "name": "English Language Lab 2"
+ },
+ "room_246": {
+  "number": "246",
+  "name": "Room 246"
+ },
+ "room_251": {
+  "number": "251",
+  "name": "Data Driven Innovation Lab"
+ },
+ "room_252": {
+  "number": "252",
+  "name": "Business Information System Lab"
+ },
+ "room_253": {
+  "number": "253",
+  "name": "Faculty of Information Science"
+ },
+ "room_261": {
+  "number": "261",
+  "name": "Pro-Rector"
+ },
+ "room_262": {
+  "number": "262",
+  "name": "Meeting Room"
+ },
+ "room_263": {
+  "number": "263",
+  "name": "ACU Room"
+ },
+ "room_264": {
+  "number": "264",
+  "name": "Rector Living Room"
+ },
+ "room_265": {
+  "number": "265",
+  "name": "Strong Room"
+ },
+ "room_266": {
+  "number": "266",
+  "name": "Studio Room"
+ },
+ "room_311": {
+  "number": "311",
+  "name": "Library"
+ },
+ "room_312": {
+  "number": "312",
+  "name": "Meeting Room"
+ },
+ "room_321": {
+  "number": "321",
+  "name": "Room 321"
+ },
+ "room_322": {
+  "number": "322",
+  "name": "Room 322"
+ },
+ "room_323": {
+  "number": "323",
+  "name": "Room 323"
+ },
+ "room_324": {
+  "number": "324",
+  "name": "Room 324"
+ },
+ "room_325": {
+  "number": "325",
+  "name": "Room 325"
+ },
+ "room_326": {
+  "number": "326",
+  "name": "Room 326"
+ },
+ "room_331": {
+  "number": "331",
+  "name": "Room 331"
+ },
+ "room_332": {
+  "number": "332",
+  "name": "Room 332"
+ },
+ "room_333": {
+  "number": "333",
+  "name": "Room 333"
+ },
+ "room_334": {
+  "number": "334",
+  "name": "Room 334"
+ },
+ "room_335": {
+  "number": "335",
+  "name": "Room 335"
+ },
+ "room_336": {
+  "number": "336",
+  "name": "Room 336"
+ },
+ "room_341": {
+  "number": "341",
+  "name": "Ph.D Class"
+ },
+ "room_342": {
+  "number": "342",
+  "name": "HPC Lab"
+ },
+ "room_343": {
+  "number": "343",
+  "name": "Acroquest Lab"
+ },
+ "room_344": {
+  "number": "344",
+  "name": "Refreshment Room"
+ },
+ "room_345": {
+  "number": "345",
+  "name": "System and Maintenance"
+ },
+ "room_346": {
+  "number": "346",
+  "name": "OAS Lab"
+ },
+ "room_351": {
+  "number": "351",
+  "name": "Hardware Lab"
+ },
+ "room_352": {
+  "number": "352",
+  "name": "CyberNet Lab"
+ },
+ "room_353": {
+  "number": "353",
+  "name": "K-Lab"
+ },
+ "room_354": {
+  "number": "354",
+  "name": "Technology and Innovation Support Center"
+ },
+ "room_361": {
+  "number": "361",
+  "name": "Department of Languages (Myanmar)"
+ },
+ "room_362": {
+  "number": "362",
+  "name": "Faculty of Computing"
+ },
+ "room_363": {
+  "number": "363",
+  "name": "Room 363"
+ },
+ "room_364": {
+  "number": "364",
+  "name": "Refreshment Room"
+ },
+ "room_365": {
+  "number": "365",
+  "name": "Shrine Room"
+ },
+ "room_366": {
+  "number": "366",
+  "name": "Room 366"
+ },
+ "room_411": {
+  "number": "411",
+  "name": "XR Room"
+ },
+ "room_412": {
+  "number": "412",
+  "name": "Room 412"
+ },
+ "room_413": {
+  "number": "413",
+  "name": "Room 413"
+ },
+ "room_414": {
+  "number": "414",
+  "name": "Room 414"
+ },
+ "room_415": {
+  "number": "415",
+  "name": "Room 415"
+ },
+ "room_416": {
+  "number": "416",
+  "name": "Room 416"
+ },
+ "room_421": {
+  "number": "421",
+  "name": "Room 421"
+ },
+ "room_422": {
+  "number": "422",
+  "name": "Room 422"
+ },
+ "room_423": {
+  "number": "423",
+  "name": "Room 423"
+ },
+ "room_424": {
+  "number": "424",
+  "name": "Room 424"
+ },
+ "room_425": {
+  "number": "425",
+  "name": "Room 425"
+ },
+ "room_426": {
+  "number": "426",
+  "name": "Room 426"
+ },
+ "room_431": {
+  "number": "431",
+  "name": "Room 431"
+ },
+ "room_432": {
+  "number": "432",
+  "name": "Room 432"
+ },
+ "room_433": {
+  "number": "433",
+  "name": "Room 433"
+ },
+ "room_434": {
+  "number": "434",
+  "name": "Room 434"
+ },
+ "room_435": {
+  "number": "435",
+  "name": "Room 435"
+ },
+ "room_436": {
+  "number": "436",
+  "name": "Room 436"
+ },
+ "room_441": {
+  "number": "441",
+  "name": "Department of Natural Science"
+ },
+ "room_442": {
+  "number": "442",
+  "name": "Physics Lab"
+ },
+ "room_443": {
+  "number": "443",
+  "name": "Room 443"
+ },
+ "room_444": {
+  "number": "444",
+  "name": "Room 444"
+ },
+ "room_451": {
+  "number": "451",
+  "name": "Faculty of Computer Systems and Technologies"
+ },
+ "room_452": {
+  "number": "452",
+  "name": "GeoResilience Lab"
+ },
+ "room_453": {
+  "number": "453",
+  "name": "NETsys Research Lab"
+ },
+ "room_454": {
+  "number": "454",
+  "name": "IoT Lab"
+ },
+ "room_455": {
+  "number": "455",
+  "name": "Room 455"
+ },
+ "room_461": {
+  "number": "461",
+  "name": "Room 461"
+ },
+ "room_462": {
+  "number": "462",
+  "name": "Room 462"
+ },
+ "room_463": {
+  "number": "463",
+  "name": "Pro-Rector"
+ },
+ "room_464": {
+  "number": "464",
+  "name": "Pro-Rector Office"
+ },
+ "room_465": {
+  "number": "465",
+  "name": "Room 465"
+ },
+ "room_466": {
+  "number": "466",
+  "name": "Room 466"
+ },
+ "room_mph": {
+  "number": "000",
+  "name": "Multipurpose Hall"
+ }
+}

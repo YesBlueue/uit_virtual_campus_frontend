@@ -10,6 +10,8 @@ import { useInstallApp } from "@/components/pwa/install";
 import { Logo } from "@/components/shell/logo";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { LiveHero, LiveStepMap } from "@/components/landing/live-campus";
+import type { RoomLabels } from "@/components/landing/room-labels";
 import { getPostLoginPath } from "@/lib/auth/routing";
 import { hasSavedSession } from "@/lib/auth/supabase";
 import { cn } from "@/lib/utils";
@@ -40,8 +42,11 @@ const WAYS: { id: Device; name: string; action: string; icon: (cls: string) => R
   { id: "web", name: "Browser", action: "Open it now →", icon: (c) => <Globe className={c} aria-hidden /> },
 ];
 
+/** The room the "See it on the map" step flies to. */
+const STEP_ROOM = { id: "room_325", number: "325" };
+
 /** The public front page at "/". Signed-in visitors skip it and go to their dashboard. */
-export function LandingPage() {
+export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const router = useRouter();
   const { user, loading, isAuthenticated, enterGuestMode } = useAuth();
   const { mode: installMode, install, iosHelp } = useInstallApp();
@@ -95,19 +100,20 @@ export function LandingPage() {
           style={{ background: "radial-gradient(60% 45% at 50% 18%, #fff 35%, transparent 75%)" }}
         />
         <div className="relative mx-auto flex w-[min(1160px,100%-40px)] flex-col items-center text-center">
-          <h1 className="text-[clamp(34px,4.6vw,58px)] leading-[1.04] font-semibold tracking-[-0.03em] text-heading">
+          {/* Text and dock sit above the live model's canvas, which reaches up behind them. */}
+          <h1 className="relative z-10 text-[clamp(34px,4.6vw,58px)] leading-[1.04] font-semibold tracking-[-0.03em] text-heading">
             Your campus, <span className="text-brand-500">in your pocket</span>
           </h1>
-          <p className="mt-2.5 text-[18px] leading-7 text-secondary max-md:text-[16.5px] md:whitespace-nowrap">
+          <p className="relative z-10 mt-2.5 text-[18px] leading-7 text-secondary max-md:text-[16.5px] md:whitespace-nowrap">
             Find any room on a 3D map, see what&apos;s free, and check your classes.
           </p>
 
           <div
             className={cn(
-              "mt-5 flex w-max max-w-full items-stretch gap-1 rounded-[18px] border border-(--border-default) bg-gray-0 p-[7px] text-left",
+              "relative z-10 mt-5 flex w-max max-w-full items-stretch gap-1 rounded-[18px] border border-(--border-default) bg-gray-0 p-[7px] text-left",
               "shadow-[0_24px_60px_-24px_rgba(0,47,53,0.45)]",
               // On phones the list sits on the model's front edge.
-              "max-md:relative max-md:z-10 max-md:order-4 max-md:-mt-4 max-md:w-full max-md:flex-col",
+              "max-md:order-4 max-md:-mt-4 max-md:w-full max-md:flex-col",
             )}
           >
             <div className="mr-0.5 flex flex-col justify-center border-r border-gray-100 pr-4 pl-3 max-md:border-0 max-md:px-3 max-md:pt-1.5 max-md:pb-2">
@@ -138,15 +144,7 @@ export function LandingPage() {
 
           {/* Sized by the window's height too, so the whole model shows on a laptop's first screen. */}
           <div className="mt-[18px] w-[min(1000px,100%,calc((100svh_-_312px)*2.2))] min-w-[520px] max-md:order-3 max-md:-mx-5 max-md:w-[calc(100%+40px)] max-md:min-w-0">
-            <Image
-              src="/landing/campus.webp"
-              alt="3D model of the UIT campus"
-              width={1600}
-              height={727}
-              priority
-              sizes="(max-width: 768px) 100vw, 1000px"
-              className="h-auto w-full drop-shadow-[0_28px_36px_rgba(0,47,53,0.22)]"
-            />
+            <LiveHero rooms={rooms} />
           </div>
         </div>
       </header>
@@ -158,26 +156,28 @@ export function LandingPage() {
             From &ldquo;where is it?&rdquo; to a booked room in under a minute.
           </p>
           <div className="mt-9 grid grid-cols-3 gap-5 max-md:grid-cols-1">
-            <Step n={1} title="Search" text="Type a room's name or number, like “Physics Lab” or “442”.">
+            <Step n={1} title="Search" text={`Type a room's name or number, like “${STEP_ROOM.number}”.`}>
               <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 text-left shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
                 <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-heading">
                   <Search size={15} className="text-icon-muted" aria-hidden />
-                  Physics
+                  {STEP_ROOM.number}
                   <span className="h-4 w-px animate-pulse bg-brand-500" />
                 </div>
                 <div className="flex justify-between px-3 py-2 text-[13px]">
-                  <span className="font-medium text-heading">442 · Physics Lab</span>
+                  <span className="font-medium text-heading">Room {STEP_ROOM.number}</span>
                   <span className="text-success">Free now</span>
                 </div>
               </div>
             </Step>
             <Step n={2} title="See it on the map" text="The 3D map flies to the room and shows if it's free right now." flush>
-              <div className="relative h-full w-full overflow-hidden rounded-[10px]">
-                <Image src="/landing/campus-step.webp" alt="" fill sizes="360px" className="object-cover" />
-                <span className="absolute top-[22%] left-1/2 -translate-x-1/2 rounded-[10px] bg-gray-0 px-2.5 py-1.5 text-[12.5px] whitespace-nowrap shadow-[0_6px_16px_-6px_rgba(0,0,0,0.35)]">
-                  <b className="font-semibold text-heading">442 Physics Lab</b> · <span className="text-success">Free now</span>
-                </span>
-              </div>
+              <LiveStepMap
+                roomId={STEP_ROOM.id}
+                label={
+                  <>
+                    <b className="font-semibold text-heading">Room {STEP_ROOM.number}</b> · <span className="text-success">Free now</span>
+                  </>
+                }
+              />
             </Step>
             <Step n={3} title="Book it" text="Sign in with your UIT email to reserve it for a study group.">
               <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 p-3 text-[13px] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
