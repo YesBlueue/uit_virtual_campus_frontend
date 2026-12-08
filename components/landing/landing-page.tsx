@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CalendarDays, Clock, Globe, PartyPopper, Search, Smartphone, Users } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { useInstallApp } from "@/components/pwa/install";
+import { Logo } from "@/components/shell/logo";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { getPostLoginPath } from "@/lib/auth/routing";
+import { hasSavedSession } from "@/lib/auth/supabase";
+import { cn } from "@/lib/utils";
+
+type Device = "android" | "iphone" | "web";
+
+const noSubscribe = () => () => {};
+
+function detectDevice(): Device {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return "android";
+  // iPadOS reports itself as a Mac, but a Mac has no touch screen.
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iphone";
+  return "web";
+}
+
+function AndroidIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path d="M17.5 15.3a1 1 0 110-2 1 1 0 010 2m-11 0a1 1 0 110-2 1 1 0 010 2m11.4-6l2-3.4a.4.4 0 00-.7-.4l-2 3.5A12.4 12.4 0 0012 7.9c-1.9 0-3.6.4-5.2 1.1l-2-3.5a.4.4 0 10-.7.4l2 3.4C2.6 11.2.3 14.6 0 18.6h24c-.3-4-2.6-7.4-6.1-9.3" />
+    </svg>
+  );
+}
+
+const WAYS: { id: Device; name: string; action: string; icon: (cls: string) => ReactNode }[] = [
+  { id: "android", name: "Android", action: "Install the app", icon: (c) => <AndroidIcon className={c} /> },
+  { id: "iphone", name: "iPhone", action: "Add to Home Screen", icon: (c) => <Smartphone className={c} aria-hidden /> },
+  { id: "web", name: "Browser", action: "Open it now →", icon: (c) => <Globe className={c} aria-hidden /> },
+];
+
+/** The public front page at "/". Signed-in visitors skip it and go to their dashboard. */
+export function LandingPage() {
+  const router = useRouter();
+  const { user, loading, isAuthenticated, enterGuestMode } = useAuth();
+  const { mode: installMode, install, iosHelp } = useInstallApp();
+  const device = useSyncExternalStore(noSubscribe, detectDevice, () => "web" as Device);
+  // A saved session means this person has signed in here before: /login shows
+  // "Signing you in…" while the backend wakes, then sends them on.
+  const savedSession = useSyncExternalStore(noSubscribe, hasSavedSession, () => false);
+  const [help, setHelp] = useState<"android" | "android-qr" | "iphone-qr" | null>(null);
+
+  useEffect(() => {
+    if (savedSession) router.replace("/login");
+    else if (!loading && isAuthenticated && user) router.replace(getPostLoginPath(user));
+  }, [isAuthenticated, loading, router, savedSession, user]);
+
+  const choose = (way: Device) => {
+    if (way === "web") {
+      enterGuestMode();
+      router.push("/student/map");
+    } else if (way !== device) {
+      // On a computer (or the other kind of phone): open the site on the right phone first.
+      setHelp(way === "android" ? "android-qr" : "iphone-qr");
+    } else if (way === "android" && installMode !== "prompt") {
+      setHelp("android"); // Chrome hasn't offered its install prompt (yet): show the menu steps.
+    } else {
+      void install(); // Android: Chrome's install prompt. iPhone: the Add to Home Screen steps.
+    }
+  };
+
+  if (savedSession) return null;
+
+  return (
+    <div className="min-h-screen bg-gray-0">
+      <nav className="mx-auto flex h-16 w-[min(1160px,100%-40px)] items-center justify-between">
+        <Logo subtitle size={34} />
+        <Link href="/login" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+          Sign in
+        </Link>
+      </nav>
+
+      <header
+        className="relative overflow-hidden pt-3.5 pb-7 max-md:pt-5 max-md:pb-8"
+        style={{
+          background:
+            "radial-gradient(circle at 1px 1px, var(--color-brand-200) 1px, transparent 1.5px) 0 0 / 22px 22px, linear-gradient(#fff, var(--color-brand-50))",
+        }}
+      >
+        {/* Keeps the dots out from behind the headline. */}
+        <div
+          aria-hidden
+          className="absolute inset-0"
+          style={{ background: "radial-gradient(60% 45% at 50% 18%, #fff 35%, transparent 75%)" }}
+        />
+        <div className="relative mx-auto flex w-[min(1160px,100%-40px)] flex-col items-center text-center">
+          <h1 className="text-[clamp(34px,4.6vw,58px)] leading-[1.04] font-semibold tracking-[-0.03em] text-heading">
+            Your campus, <span className="text-brand-500">in your pocket</span>
+          </h1>
+          <p className="mt-2.5 text-[18px] leading-7 text-secondary max-md:text-[16.5px] md:whitespace-nowrap">
+            Find any room on a 3D map, see what&apos;s free, and check your classes.
+          </p>
+
+          <div
+            className={cn(
+              "mt-5 flex w-max max-w-full items-stretch gap-1 rounded-[18px] border border-(--border-default) bg-gray-0 p-[7px] text-left",
+              "shadow-[0_24px_60px_-24px_rgba(0,47,53,0.45)]",
+              // On phones the list sits on the model's front edge.
+              "max-md:relative max-md:z-10 max-md:order-4 max-md:-mt-4 max-md:w-full max-md:flex-col",
+            )}
+          >
+            <div className="mr-0.5 flex flex-col justify-center border-r border-gray-100 pr-4 pl-3 max-md:border-0 max-md:px-3 max-md:pt-1.5 max-md:pb-2">
+              <span className="text-[15px] leading-5 font-semibold text-heading">Open Virtual Campus</span>
+              <span className="text-[12.5px] text-muted">Pick how you&apos;d like it</span>
+            </div>
+            {WAYS.map((way) => {
+              const mine = way.id === device;
+              return (
+                <button
+                  key={way.id}
+                  type="button"
+                  onClick={() => choose(way.id)}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2.5 rounded-xl py-[9px] pr-4 pl-3 text-left",
+                    mine ? "bg-brand-500 text-white hover:bg-brand-600" : "text-heading hover:bg-gray-50",
+                  )}
+                >
+                  {way.icon(cn("size-5 shrink-0", mine ? "text-white" : "text-brand-600"))}
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[15px] font-semibold">{way.name}</span>
+                    <span className={cn("text-[12.5px]", mine ? "text-brand-100" : "text-muted")}>{way.action}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sized by the window's height too, so the whole model shows on a laptop's first screen. */}
+          <div className="mt-[18px] w-[min(1000px,100%,calc((100svh_-_312px)*2.2))] min-w-[520px] max-md:order-3 max-md:-mx-5 max-md:w-[calc(100%+40px)] max-md:min-w-0">
+            <Image
+              src="/landing/campus.webp"
+              alt="3D model of the UIT campus"
+              width={1600}
+              height={727}
+              priority
+              sizes="(max-width: 768px) 100vw, 1000px"
+              className="h-auto w-full drop-shadow-[0_28px_36px_rgba(0,47,53,0.22)]"
+            />
+          </div>
+        </div>
+      </header>
+
+      <section className="border-t border-gray-100 bg-gray-50 py-[72px] max-md:py-14">
+        <div className="mx-auto w-[min(1160px,100%-40px)]">
+          <h2 className="text-center text-[30px] leading-tight font-semibold tracking-[-0.01em] text-heading">How it works</h2>
+          <p className="mt-1.5 text-center text-[16px] text-secondary">
+            From &ldquo;where is it?&rdquo; to a booked room in under a minute.
+          </p>
+          <div className="mt-9 grid grid-cols-3 gap-5 max-md:grid-cols-1">
+            <Step n={1} title="Search" text="Type a room's name or number, like “Physics Lab” or “442”.">
+              <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 text-left shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
+                <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-heading">
+                  <Search size={15} className="text-icon-muted" aria-hidden />
+                  Physics
+                  <span className="h-4 w-px animate-pulse bg-brand-500" />
+                </div>
+                <div className="flex justify-between px-3 py-2 text-[13px]">
+                  <span className="font-medium text-heading">442 · Physics Lab</span>
+                  <span className="text-success">Free now</span>
+                </div>
+              </div>
+            </Step>
+            <Step n={2} title="See it on the map" text="The 3D map flies to the room and shows if it's free right now." flush>
+              <div className="relative h-full w-full overflow-hidden rounded-[10px]">
+                <Image src="/landing/campus-step.webp" alt="" fill sizes="360px" className="object-cover" />
+                <span className="absolute top-[22%] left-1/2 -translate-x-1/2 rounded-[10px] bg-gray-0 px-2.5 py-1.5 text-[12.5px] whitespace-nowrap shadow-[0_6px_16px_-6px_rgba(0,0,0,0.35)]">
+                  <b className="font-semibold text-heading">442 Physics Lab</b> · <span className="text-success">Free now</span>
+                </span>
+              </div>
+            </Step>
+            <Step n={3} title="Book it" text="Sign in with your UIT email to reserve it for a study group.">
+              <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 p-3 text-[13px] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
+                <div className="flex justify-between py-1">
+                  <span>Room 421</span>
+                  <span className="font-medium text-heading">2:00 – 3:00 PM</span>
+                </div>
+                <div className="flex justify-between py-1">
+                  <span>Study group</span>
+                  <span className="font-medium text-heading">6 people</span>
+                </div>
+                <div className="mt-2 rounded-lg bg-success-bg py-1.5 text-center font-medium text-success">Booking approved</div>
+              </div>
+            </Step>
+          </div>
+          <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+            {[
+              { icon: CalendarDays, label: "Timetable" },
+              { icon: Clock, label: "Free rooms" },
+              { icon: PartyPopper, label: "Events" },
+              { icon: Users, label: "Clubs" },
+            ].map(({ icon: Icon, label }) => (
+              <span
+                key={label}
+                className="inline-flex items-center gap-2 rounded-full border border-(--border-default) bg-gray-0 px-4 py-2 text-[14.5px]"
+              >
+                <Icon size={17} className="text-brand-600" aria-hidden />
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-gray-100 py-7 text-small text-muted">
+        <div className="mx-auto flex w-[min(1160px,100%-40px)] flex-wrap justify-between gap-3">
+          <span>© {new Date().getFullYear()} UIT Virtual Campus · University of Information Technology</span>
+          <span className="flex gap-4">
+            <Link href="/login" className="hover:text-brand-500">Sign in</Link>
+            <Link href="/signup" className="hover:text-brand-500">Sign up</Link>
+          </span>
+        </div>
+      </footer>
+
+      {iosHelp}
+      <Modal
+        open={help === "android"}
+        title="Install on Android"
+        description="Add UIT Virtual Campus to your Home Screen to open it like an app."
+        onClose={() => setHelp(null)}
+        footer={<Button onClick={() => setHelp(null)}>Got it</Button>}
+      >
+        <ol className="flex flex-col gap-3 px-6 pb-2 text-body text-ink">
+          <HelpStep n={1}>In Chrome, tap the <span className="font-medium">⋮</span> menu at the top right.</HelpStep>
+          <HelpStep n={2}>
+            Tap <span className="font-medium">Add to Home screen</span> (or <span className="font-medium">Install app</span>).
+          </HelpStep>
+          <HelpStep n={3}>Tap <span className="font-medium">Install</span>. The app appears on your Home Screen.</HelpStep>
+        </ol>
+      </Modal>
+      <Modal
+        open={help === "android-qr" || help === "iphone-qr"}
+        title={help === "iphone-qr" ? "Get it on your iPhone" : "Get it on your Android phone"}
+        description="Scan this with your phone's camera to open Virtual Campus there."
+        onClose={() => setHelp(null)}
+        footer={<Button onClick={() => setHelp(null)}>Done</Button>}
+      >
+        <div className="flex items-center gap-5 px-6 pb-2 max-sm:flex-col max-sm:text-center">
+          {/* unoptimized: a plain SVG, already crisp at any size. */}
+          <Image
+            src="/landing/qr-home.svg"
+            alt="QR code for uit-virtualcampus.com"
+            width={148}
+            height={148}
+            unoptimized
+            className="shrink-0 rounded-lg border border-(--border-default) p-1.5"
+          />
+          <p className="text-body text-ink">
+            {help === "iphone-qr" ? (
+              <>Open the link in <span className="font-medium">Safari</span>, tap Share, then <span className="font-medium">Add to Home Screen</span>.</>
+            ) : (
+              <>Open the link in <span className="font-medium">Chrome</span>, then tap <span className="font-medium">Android · Install the app</span>.</>
+            )}
+          </p>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function Step({ n, title, text, flush, children }: { n: number; title: string; text: string; flush?: boolean; children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-(--border-default) bg-gray-0">
+      <div className={cn("grid h-40 place-items-center border-b border-gray-100 bg-gray-50", flush ? "p-3.5" : "p-5")}>
+        {children}
+      </div>
+      <div className="px-5 pt-[18px] pb-[22px]">
+        <span className="inline-grid size-[26px] place-items-center rounded-full bg-brand-500 text-[13px] font-semibold text-white">
+          {n}
+        </span>
+        <h3 className="mt-2 text-[19px] leading-snug font-semibold text-heading">{title}</h3>
+        <p className="mt-1 text-[14.5px] text-secondary">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+function HelpStep({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-small font-medium text-brand-600">
+        {n}
+      </span>
+      <span>{children}</span>
+    </li>
+  );
+}
