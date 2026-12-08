@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Image from "next/image";
 import type { HeroHover } from "./campus-3d";
 import type { RoomLabels } from "./room-labels";
@@ -25,13 +25,19 @@ function newCanvas(parent: HTMLElement, className: string) {
   return canvas;
 }
 
+const LABEL_ABOVE = "translate(-50%, calc(-100% - 12px))";
+const LABEL_BELOW = "translate(-50%, 16px)";
+
 /**
  * The hero model. The picture shows at once; on a computer the live model then
  * fades in over it, framed identically: hover a room for its number and name,
- * hover a building to lift its floors apart.
+ * hover a building to lift its floors apart. `avoidRef` is the card above the
+ * model: lifted floors stop below it, and a label that would run into it shows
+ * under its room instead.
  */
-export function LiveHero({ rooms }: { rooms: RoomLabels }) {
+export function LiveHero({ rooms, avoidRef }: { rooms: RoomLabels; avoidRef?: RefObject<HTMLElement | null> }) {
   const holderRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
   const [hover, setHover] = useState<HeroHover>(null);
 
@@ -43,7 +49,13 @@ export function LiveHero({ rooms }: { rooms: RoomLabels }) {
     let hero: Awaited<ReturnType<typeof import("./campus-3d").createHero>> | null = null;
     let observer: IntersectionObserver | null = null;
     import("./campus-3d")
-      .then(({ createHero }) => createHero(canvas, { rooms, extraTop: EXTRA_TOP, intro: true, onHover: setHover }))
+      .then(({ createHero }) => createHero(canvas, {
+          rooms,
+          extraTop: EXTRA_TOP,
+          intro: true,
+          onHover: setHover,
+          avoid: () => avoidRef?.current?.getBoundingClientRect() ?? null,
+        }),)
       .then((created) => {
         if (cancelled) return created.dispose();
         hero = created;
@@ -58,7 +70,17 @@ export function LiveHero({ rooms }: { rooms: RoomLabels }) {
       hero?.dispose();
       canvas.remove();
     };
-  }, [rooms]);
+  }, [avoidRef, rooms]);
+
+  // Above the room, unless that would put the label under the card.
+  useLayoutEffect(() => {
+    const label = labelRef.current;
+    if (!label) return;
+    label.style.transform = LABEL_ABOVE;
+    const card = avoidRef?.current?.getBoundingClientRect();
+    const box = label.getBoundingClientRect();
+    if (card && box.top < card.bottom + 4 && box.right > card.left && box.left < card.right) label.style.transform = LABEL_BELOW;
+  }, [avoidRef, hover]);
 
   const room = hover ? rooms[hover.id] : null;
   const named = room && room.name && room.name !== `Room ${room.number}`;
@@ -92,8 +114,9 @@ export function LiveHero({ rooms }: { rooms: RoomLabels }) {
       >
         {hover && room && (
           <div
+            ref={labelRef}
             className="pointer-events-none absolute rounded-control border border-(--border-default) bg-gray-0 px-2.5 py-1 text-small whitespace-nowrap text-ink shadow-sm"
-            style={{ left: hover.x, top: hover.y, transform: "translate(-50%, calc(-100% - 12px))" }}
+            style={{ left: hover.x, top: hover.y }}
           >
             {named ? (
               <>

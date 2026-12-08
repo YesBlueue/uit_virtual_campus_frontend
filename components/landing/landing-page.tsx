@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,6 +60,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const inApp = useSyncExternalStore(noSubscribe, isStandalone, () => false);
   const signedIn = savedSession || (isAuthenticated && !!user);
   const [help, setHelp] = useState<"android" | "android-qr" | "iphone-qr" | null>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!inApp) return;
@@ -120,6 +121,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
           </p>
 
           <div
+            ref={dockRef}
             className={cn(
               "relative z-10 mt-5 flex w-max max-w-full items-stretch gap-1 rounded-[18px] border border-(--border-default) bg-gray-0 p-[7px] text-left",
               "shadow-[0_24px_60px_-24px_rgba(0,47,53,0.45)]",
@@ -155,7 +157,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
 
           {/* Sized by the window's height too, so the whole model shows on a laptop's first screen. */}
           <div className="mt-[18px] w-[min(1000px,100%,calc((100svh_-_312px)*2.2))] min-w-[520px] max-md:order-3 max-md:-mx-5 max-md:w-[calc(100%+40px)] max-md:min-w-0">
-            <LiveHero rooms={rooms} />
+            <LiveHero rooms={rooms} avoidRef={dockRef} />
           </div>
         </div>
       </header>

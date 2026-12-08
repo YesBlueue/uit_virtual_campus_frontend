@@ -263,15 +263,22 @@ function disposeRenderer(renderer: WebGLRenderer) {
 export type HeroHover = { id: string; x: number; y: number } | null;
 
 type Floor = { k: number; items: { node: Object3D; y: number }[]; base: number; offset: number; goal: number };
-type Building = { floors: Floor[]; gap: number; shafts: Object3D[] };
+type Building = { floors: Floor[]; gap: number; shafts: Object3D[]; restBox: Box3 };
 
 /**
  * The canvas spans the picture plus `extraTop` (a share of the picture's height) above it,
- * so lifted floors have room. Resolves once the first frame is drawn.
+ * so lifted floors have room. `avoid` is the card above the model: lifted floors stop below
+ * it. Resolves once the first frame is drawn.
  */
 export async function createHero(
   canvas: HTMLCanvasElement,
-  options: { rooms: RoomLabels; extraTop: number; intro: boolean; onHover: (hover: HeroHover) => void },
+  options: {
+    rooms: RoomLabels;
+    extraTop: number;
+    intro: boolean;
+    onHover: (hover: HeroHover) => void;
+    avoid?: () => DOMRect | null;
+  },
 ) {
   const { rooms, extraTop, onHover } = options;
   const root = await loadCampus();
@@ -323,8 +330,41 @@ export async function createHero(
       floor.items.push({ node: room, y: room.position.y });
     }
     const floorHeight = floors.length > 2 ? floors[2].base - floors[1].base : 4;
-    buildings.set(+match[1], { floors, gap: floorHeight * 0.6, shafts: child.children.filter((c) => /elevator_shaft/.test(c.name)) });
+    buildings.set(+match[1], {
+      floors,
+      gap: floorHeight * 0.6,
+      shafts: child.children.filter((c) => /elevator_shaft/.test(c.name)),
+      restBox: new Box3().setFromObject(child),
+    });
   }
+
+  // The widest floor gap (up to the usual one) that keeps a lifted building's roof below the card.
+  // The back buildings' roofs already sit near the top of the picture, so they lift less.
+  const corner = new Vector3();
+  const liftGap = (building: Building) => {
+    const card = options.avoid?.();
+    const top = building.floors.at(-1)?.k ?? 1;
+    if (!card || top < 2) return building.gap;
+    const rect = canvas.getBoundingClientRect();
+    const limit = 1 - 2 * ((card.bottom + 6 - rect.top) / rect.height); // the card's bottom edge, in -1..1 units
+    const box = building.restBox;
+    const roofTop = (lift: number) =>
+      Math.max(
+        ...[[box.min.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.min.z], [box.max.x, box.max.z]].map(
+          ([x, z]) => corner.set(x, box.max.y + lift, z).project(camera).y,
+        ),
+      );
+    let low = 0;
+    let high = building.gap * (top - 1);
+    if (roofTop(high) <= limit) return building.gap;
+    if (roofTop(0) > limit) return 0;
+    for (let i = 0; i < 20; i++) {
+      const mid = (low + high) / 2;
+      if (roofTop(mid) <= limit) low = mid;
+      else high = mid;
+    }
+    return low / (top - 1);
+  };
 
   const roomOf = (object: Object3D | null) => {
     for (let node = object; node; node = node.parent) if (rooms[node.name]) return node;
@@ -415,7 +455,10 @@ export async function createHero(
       liftedAt = now;
     } else if (lifted !== null && now - liftedAt > 350) lifted = null;
     if (introStart === null) {
-      for (const [n, b] of buildings) for (const floor of b.floors) floor.goal = n === lifted ? (floor.k - 1) * b.gap : 0;
+      for (const [n, b] of buildings) {
+        const gap = n === lifted ? liftGap(b) : 0;
+        for (const floor of b.floors) floor.goal = (floor.k - 1) * gap;
+      }
     }
   };
 
