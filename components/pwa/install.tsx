@@ -24,9 +24,11 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-function isStandalone() {
+/** Running as the installed app (Home Screen app, or the Android app), not in a browser tab. */
+export function isStandalone() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
 }

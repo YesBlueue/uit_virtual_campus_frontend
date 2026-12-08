@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Globe, PartyPopper, Search, Smartphone, Users } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { useInstallApp } from "@/components/pwa/install";
+import { isStandalone, useInstallApp } from "@/components/pwa/install";
 import { Logo } from "@/components/shell/logo";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -45,7 +45,10 @@ const WAYS: { id: Device; name: string; action: string; icon: (cls: string) => R
 /** The room the "See it on the map" step flies to. */
 const STEP_ROOM = { id: "room_325", number: "325" };
 
-/** The public front page at "/". Signed-in visitors skip it and go to their dashboard. */
+/**
+ * The public front page at "/". In a browser everyone sees it, signed in or not.
+ * Inside the installed app, signed-in people skip it and go to their dashboard.
+ */
 export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const router = useRouter();
   const { user, loading, isAuthenticated, enterGuestMode } = useAuth();
@@ -54,15 +57,22 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   // A saved session means this person has signed in here before: /login shows
   // "Signing you in…" while the backend wakes, then sends them on.
   const savedSession = useSyncExternalStore(noSubscribe, hasSavedSession, () => false);
+  const inApp = useSyncExternalStore(noSubscribe, isStandalone, () => false);
+  const signedIn = savedSession || (isAuthenticated && !!user);
   const [help, setHelp] = useState<"android" | "android-qr" | "iphone-qr" | null>(null);
 
   useEffect(() => {
+    if (!inApp) return;
     if (savedSession) router.replace("/login");
     else if (!loading && isAuthenticated && user) router.replace(getPostLoginPath(user));
-  }, [isAuthenticated, loading, router, savedSession, user]);
+  }, [inApp, isAuthenticated, loading, router, savedSession, user]);
 
   const choose = (way: Device) => {
     if (way === "web") {
+      if (signedIn) {
+        router.push("/login"); // signed in: on to their dashboard
+        return;
+      }
       enterGuestMode();
       router.push("/student/map");
     } else if (way !== device) {
@@ -75,14 +85,15 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
     }
   };
 
-  if (savedSession) return null;
+  if (inApp && savedSession) return null;
 
   return (
     <div className="min-h-screen bg-gray-0">
       <nav className="mx-auto flex h-16 w-[min(1160px,100%-40px)] items-center justify-between">
         <Logo subtitle size={34} />
+        {/* /login sends signed-in people straight on to their dashboard. */}
         <Link href="/login" className={buttonClasses({ variant: "secondary", size: "lg" })}>
-          Sign in
+          {signedIn ? "Open dashboard" : "Sign in"}
         </Link>
       </nav>
 
