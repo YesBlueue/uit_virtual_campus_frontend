@@ -88,8 +88,8 @@ const TEAM = [
 ];
 
 const WRAP = "mx-auto w-[min(1160px,100%-40px)]";
-const H2 = "text-center text-[30px] leading-tight font-semibold tracking-[-0.01em] text-heading";
-const SUB = "mx-auto mt-1.5 max-w-[680px] text-center text-[16px] text-secondary";
+const H2 = "text-center text-[30px] leading-tight font-semibold tracking-[-0.01em] text-balance text-heading max-md:text-[28px]";
+const SUB = "mx-auto mt-1.5 max-w-[680px] text-center text-[16px] text-balance text-secondary max-md:mt-2 max-md:text-[15.5px]";
 
 /** The room the "See it on the map" step flies to. */
 const STEP_ROOM = { id: "room_325", number: "325" };
@@ -139,10 +139,15 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
 
   return (
     <div className="min-h-screen bg-gray-0">
-      <nav className="mx-auto flex h-16 w-[min(1160px,100%-40px)] items-center justify-between">
-        <Logo subtitle size={34} />
+      <nav className="mx-auto flex h-16 w-[min(1160px,100%-40px)] items-center justify-between gap-2.5">
+        <Logo
+          subtitle
+          size={34}
+          className="min-w-0 max-[375px]:gap-2 max-[375px]:[&_.font-semibold]:text-[15px]"
+          subtitleClassName="max-[375px]:hidden"
+        />
         {/* /login sends signed-in people straight on to their dashboard. */}
-        <Link href="/login" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+        <Link href="/login" className={cn(buttonClasses({ variant: "secondary", size: "lg" }), "shrink-0 max-[375px]:px-3")}>
           {signedIn ? "Open dashboard" : "Sign in"}
         </Link>
       </nav>
@@ -168,10 +173,10 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
         />
         <div className="relative mx-auto flex w-[min(1160px,100%-40px)] flex-col items-center text-center">
           {/* Text and dock sit above the live model's canvas, which reaches up behind them. */}
-          <h1 className="relative z-10 text-[clamp(34px,4.6vw,58px)] leading-[1.04] font-semibold tracking-[-0.03em] text-heading">
+          <h1 className="relative z-10 text-[clamp(34px,4.6vw,58px)] leading-[1.04] font-semibold tracking-[-0.03em] text-balance text-heading">
             Your campus, <span className="text-brand-500">in your pocket</span>
           </h1>
-          <p className="relative z-10 mt-2.5 text-[18px] leading-7 text-secondary max-md:text-[16.5px] md:whitespace-nowrap">
+          <p className="relative z-10 mt-2.5 text-[18px] leading-7 text-balance text-secondary max-md:text-[16.5px] md:whitespace-nowrap">
             Find any room on a 3D map, see what&apos;s free, and check your classes.
           </p>
 
@@ -224,15 +229,15 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
             A web app that brings the whole UIT campus to your phone. Explore every building in 3D, find any room, see
             what&apos;s free right now, and keep up with classes, clubs and events, all in one place.
           </p>
-          <ul className="mt-10 grid grid-cols-2 gap-x-14 gap-y-[26px] max-md:grid-cols-1 max-md:gap-y-5">
+          <ul className="mt-10 grid grid-cols-2 gap-x-14 gap-y-[26px] max-md:mt-7 max-md:grid-cols-1 max-md:gap-y-[18px]">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-3.5">
-                <span className="grid size-[42px] shrink-0 place-items-center rounded-full bg-brand-50">
+                <span className="grid size-[42px] shrink-0 place-items-center rounded-full bg-brand-50 max-md:size-10">
                   <Icon size={22} strokeWidth={1.8} className="text-brand-600" aria-hidden />
                 </span>
                 <span>
-                  <h3 className="text-[18px] leading-snug font-semibold text-heading">{title}</h3>
-                  <p className="mt-0.5 text-[15px] leading-[1.45] text-secondary">{text}</p>
+                  <h3 className="text-[18px] leading-snug font-semibold text-heading max-md:text-[17px]">{title}</h3>
+                  <p className="mt-0.5 text-[15px] leading-[1.45] text-secondary max-md:text-[14.5px]">{text}</p>
                 </span>
               </li>
             ))}
@@ -246,9 +251,9 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
           <p className="mt-1.5 text-center text-[16px] text-secondary">
             From &ldquo;where is it?&rdquo; to a booked room in under a minute.
           </p>
-          <div className="mt-9 grid grid-cols-3 gap-5 max-md:grid-cols-1">
+          <div className="mt-9 grid grid-cols-3 gap-5 max-md:mt-7 max-md:grid-cols-1 max-md:gap-3">
             <Step n={1} title="Search" text={`Type a room's name or number, like “${STEP_ROOM.number}”.`}>
-              <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 text-left shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
+              <div className="w-full max-w-[280px] rounded-[10px] border border-(--border-default) bg-gray-0 text-left shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
                 <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5 text-heading">
                   <Search size={15} className="text-icon-muted" aria-hidden />
                   {STEP_ROOM.number}
@@ -271,16 +276,16 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
               />
             </Step>
             <Step n={3} title="Book it" text="Sign in with your UIT email to reserve it for a study group.">
-              <div className="w-full max-w-[260px] rounded-[10px] border border-(--border-default) bg-gray-0 p-3 text-[13px] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
-                <div className="flex justify-between py-1">
+              <div className="w-full max-w-[280px] rounded-[10px] border border-(--border-default) bg-gray-0 p-3 text-[13px] max-md:px-3 max-md:py-2 shadow-[0_8px_20px_-10px_rgba(0,0,0,0.2)]">
+                <div className="flex justify-between py-1 max-md:py-0.5">
                   <span>Room 421</span>
                   <span className="font-medium text-heading">2:00 – 3:00 PM</span>
                 </div>
-                <div className="flex justify-between py-1">
+                <div className="flex justify-between py-1 max-md:py-0.5">
                   <span>Study group</span>
                   <span className="font-medium text-heading">6 people</span>
                 </div>
-                <div className="mt-2 rounded-lg bg-success-bg py-1.5 text-center font-medium text-success">Booking approved</div>
+                <div className="mt-2 rounded-lg bg-success-bg py-1.5 max-md:mt-1.5 max-md:py-1 text-center font-medium text-success">Booking approved</div>
               </div>
             </Step>
           </div>
@@ -303,25 +308,12 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
 
       <section className="py-[72px] max-md:py-14">
         <div className={WRAP}>
-          <span className="mb-2 block text-center text-[13px] font-semibold tracking-[0.08em] text-brand-600 uppercase">About</span>
-          <h2 className={H2}>Built by UIT students</h2>
-          <p className={SUB}>A final-year project at the University of Information Technology.</p>
-          <div className="mt-7 flex justify-center gap-12 max-md:flex-col max-md:items-center max-md:gap-4">
-            {TEAM.map((person) => (
-              <div key={person.name} className="flex items-center gap-3">
-                <span className="grid size-11 place-items-center rounded-full bg-brand-500 font-semibold text-white">{person.initials}</span>
-                <span className="flex flex-col">
-                  <span className="font-semibold text-heading">{person.name}</span>
-                  <span className="text-[14px] text-muted">{person.role}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-8 flex items-center gap-3 max-md:flex-col">
+          <h2 className={H2}>How it&apos;s built</h2>
+          <div className="mt-9 flex items-center gap-3 max-md:hidden">
             {STACK.map(({ icon: Icon, title, lines, host }, i) => (
               <div key={title} className="contents">
-                {i > 0 && <ChevronRight size={20} className="shrink-0 text-brand-500 max-md:rotate-90" aria-hidden />}
-                <div className="flex-1 rounded-2xl border border-(--border-default) bg-gray-0 p-[18px] text-center max-md:w-full">
+                {i > 0 && <ChevronRight size={20} className="shrink-0 text-brand-500" aria-hidden />}
+                <div className="flex-1 rounded-2xl border border-(--border-default) bg-gray-0 p-[18px] text-center">
                   <Icon size={26} strokeWidth={1.8} className="mx-auto mb-1.5 text-brand-600" aria-hidden />
                   <span className="block text-[18px] font-semibold text-heading">{title}</span>
                   {lines.map((line) => (
@@ -332,15 +324,67 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
               </div>
             ))}
           </div>
+          {/* Phones: one card, the three parts as rows joined by a line. */}
+          <ol className="mt-7 rounded-2xl border border-(--border-default) bg-gray-0 px-4 py-1.5 md:hidden">
+            {STACK.map(({ icon: Icon, title, lines, host }, i) => (
+              <li key={title} className={cn("relative flex gap-3.5 py-3", i > 0 && "border-t border-gray-100")}>
+                {i < STACK.length - 1 && <span aria-hidden className="absolute top-[52px] -bottom-3 left-5 w-px bg-brand-200" />}
+                <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50">
+                  <Icon size={22} strokeWidth={1.8} className="text-brand-600" aria-hidden />
+                </span>
+                <span className="flex flex-col">
+                  <span className="text-[16px] font-semibold text-heading">{title}</span>
+                  <span className="text-[14px] text-secondary">{lines.join(" · ")}</span>
+                  <span className="text-[13.5px] font-semibold text-brand-600">{host}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
-      <footer className="border-t border-gray-100 py-7 text-small text-muted">
-        <div className="mx-auto flex w-[min(1160px,100%-40px)] flex-wrap justify-between gap-3">
-          <span>© {new Date().getFullYear()} UIT Virtual Campus · University of Information Technology</span>
-          <span className="flex gap-4">
-            <Link href="/login" className="hover:text-brand-500">Sign in</Link>
-            <Link href="/signup" className="hover:text-brand-500">Sign up</Link>
+      <section className="border-t border-gray-100 py-[72px] max-md:py-14">
+        <div className={WRAP}>
+          <span className="mb-2 block text-center text-[13px] font-semibold tracking-[0.08em] text-brand-600 uppercase">About</span>
+          <h2 className={H2}>Built by UIT students</h2>
+          <p className={SUB}>A final-year project at the University of Information Technology.</p>
+          <div className="mt-7 flex justify-center gap-12 max-md:grid max-md:grid-cols-2 max-md:gap-2.5">
+            {TEAM.map((person) => (
+              <div
+                key={person.name}
+                className="flex items-center gap-3 max-md:flex-col max-md:gap-2 max-md:rounded-[14px] max-md:border max-md:border-(--border-default) max-md:px-2 max-md:py-3.5 max-md:text-center"
+              >
+                <span className="grid size-11 place-items-center rounded-full bg-brand-500 font-semibold text-white">{person.initials}</span>
+                <span className="flex flex-col">
+                  <span className="font-semibold text-heading">{person.name}</span>
+                  <span className="text-[14px] text-muted max-md:text-[13px]">{person.role}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-gray-100 py-7 text-small text-muted max-md:pt-5 max-md:pb-7">
+        <div className="mx-auto flex w-[min(1160px,100%-40px)] flex-wrap items-center justify-between gap-3 max-md:flex-col max-md:items-start">
+          <span>
+            © {new Date().getFullYear()} UIT Virtual Campus<span className="max-md:hidden"> · </span>
+            <br className="md:hidden" />
+            University of Information Technology
+          </span>
+          <span className="flex gap-4 max-md:gap-2">
+            {[
+              { href: "/login", label: "Sign in" },
+              { href: "/signup", label: "Sign up" },
+            ].map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className="hover:text-brand-500 max-md:grid max-md:min-h-11 max-md:place-items-center max-md:rounded-control max-md:border max-md:border-(--border-default) max-md:px-3.5 max-md:font-medium max-md:text-ink"
+              >
+                {label}
+              </Link>
+            ))}
           </span>
         </div>
       </footer>
@@ -394,15 +438,22 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
 function Step({ n, title, text, flush, children }: { n: number; title: string; text: string; flush?: boolean; children: ReactNode }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-(--border-default) bg-gray-0">
-      <div className={cn("grid h-40 place-items-center border-b border-gray-100 bg-gray-50", flush ? "p-3.5" : "p-5")}>
+      <div
+        className={cn(
+          "grid h-40 place-items-center border-b border-gray-100 bg-gray-50 max-md:h-[118px]",
+          flush ? "p-3.5 max-md:p-2.5" : "p-5 max-md:px-4 max-md:py-3 md:max-lg:p-3",
+        )}
+      >
         {children}
       </div>
-      <div className="px-5 pt-[18px] pb-[22px]">
-        <span className="inline-grid size-[26px] place-items-center rounded-full bg-brand-500 text-[13px] font-semibold text-white">
-          {n}
-        </span>
-        <h3 className="mt-2 text-[19px] leading-snug font-semibold text-heading">{title}</h3>
-        <p className="mt-1 text-[14.5px] text-secondary">{text}</p>
+      <div className="px-5 pt-[18px] pb-[22px] max-md:px-4 max-md:pt-3 max-md:pb-3.5">
+        <div className="max-md:flex max-md:items-center max-md:gap-2.5">
+          <span className="inline-grid size-[26px] shrink-0 place-items-center rounded-full bg-brand-500 text-[13px] font-semibold text-white max-md:size-6 max-md:text-[12.5px]">
+            {n}
+          </span>
+          <h3 className="mt-2 text-[19px] leading-snug font-semibold text-heading max-md:mt-0 max-md:text-[17px]">{title}</h3>
+        </div>
+        <p className="mt-1 text-[14.5px] text-secondary max-md:text-[14px]">{text}</p>
       </div>
     </div>
   );

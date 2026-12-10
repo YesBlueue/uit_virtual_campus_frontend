@@ -8,6 +8,7 @@ export function Logo({
   markOnly,
   dense,
   className,
+  subtitleClassName,
 }: {
   /** Adds the university name under the wordmark — used in the app header bar. */
   subtitle?: boolean;
@@ -20,6 +21,8 @@ export function Logo({
   /** Smaller type so the full lockup fits the rail's width. */
   dense?: boolean;
   className?: string;
+  /** Extra classes for the subtitle, e.g. to hide it on very narrow screens. */
+  subtitleClassName?: string;
 }) {
   return (
     <span className={cn("inline-flex items-center", dense ? "gap-2" : "gap-2.5", className)}>
@@ -52,6 +55,7 @@ export function Logo({
                 "leading-tight whitespace-nowrap",
                 dense ? "text-[11px]" : "text-small",
                 onDark ? "text-white/60" : "text-muted",
+                subtitleClassName,
               )}
             >
               University of Information Technology
