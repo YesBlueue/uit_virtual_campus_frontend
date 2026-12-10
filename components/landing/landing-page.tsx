@@ -76,6 +76,55 @@ const COUNTS = [
   { value: "7", label: "student clubs" },
 ];
 
+/** Numbers band count-up: each number counts from 0, one after another, when the band scrolls into view. */
+const COUNT_MS = 2000;
+const COUNT_STAGGER_MS = 250;
+
+/**
+ * Counts the band's numbers up once, the first time the band is mostly on screen. The real
+ * numbers are in the page (for search engines, screen readers and slow scripts); the visible
+ * copies are reset to 0 only once this runs, and skipped entirely when motion is reduced.
+ */
+function useCountUp() {
+  const ref = useRef<HTMLDListElement>(null);
+  useEffect(() => {
+    const band = ref.current;
+    if (!band || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Write to React's own text nodes so it never loses track of them.
+    const nums = [...band.querySelectorAll<HTMLElement>("[data-count]")].map((el) => ({
+      node: el.firstChild as Text,
+      to: Number(el.dataset.count),
+    }));
+    nums.forEach(({ node }) => (node.nodeValue = "0"));
+    let raf = 0;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        io.disconnect();
+        const start = performance.now();
+        const tick = (now: number) => {
+          let running = false;
+          nums.forEach(({ node, to }, i) => {
+            const t = Math.min(1, Math.max(0, (now - start - i * COUNT_STAGGER_MS) / COUNT_MS));
+            if (t < 1) running = true;
+            node.nodeValue = String(Math.round(to * (1 - (1 - t) ** 3)));
+          });
+          if (running) raf = requestAnimationFrame(tick);
+        };
+        raf = requestAnimationFrame(tick);
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(band);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+      nums.forEach(({ node, to }) => (node.nodeValue = String(to)));
+    };
+  }, []);
+  return ref;
+}
+
 const STACK: { icon: LucideIcon; title: string; lines: string[]; host: string }[] = [
   { icon: Monitor, title: "Web App", lines: ["Next.js · React", "Three.js 3D"], host: "on Vercel" },
   { icon: Server, title: "REST API", lines: ["Spring Boot", "Java 21"], host: "on Render" },
@@ -102,6 +151,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const router = useRouter();
   const { user, loading, isAuthenticated, enterGuestMode } = useAuth();
   const { mode: installMode, install, iosHelp } = useInstallApp();
+  const countRef = useCountUp();
   const device = useSyncExternalStore(noSubscribe, detectDevice, () => "web" as Device);
   // A saved session means this person has signed in here before: /login shows
   // "Signing you in…" while the backend wakes, then sends them on.
@@ -293,14 +343,17 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
       </section>
 
       <div className="bg-brand-600 py-11 text-white">
-        <dl className={cn(WRAP, "grid grid-cols-4 max-md:grid-cols-2 max-md:gap-y-6")}>
+        <dl ref={countRef} className={cn(WRAP, "grid grid-cols-4 max-md:grid-cols-2 max-md:gap-y-6")}>
           {[{ value: String(Object.keys(rooms).length), label: "rooms in 3D" }, ...COUNTS].map(({ value, label }, i) => (
             <div
               key={label}
               className={cn("flex flex-col-reverse px-3 text-center", i > 0 && "border-l border-white/20", i === 2 && "max-md:border-0")}
             >
               <dt className="mt-2 text-[15px] text-brand-100">{label}</dt>
-              <dd className="text-[44px] leading-none font-semibold tracking-[-0.02em] max-md:text-[36px]">{value}</dd>
+              <dd className="text-[44px] leading-none font-semibold tracking-[-0.02em] tabular-nums max-md:text-[36px]">
+                <span className="sr-only">{value}</span>
+                <span aria-hidden data-count={value}>{value}</span>
+              </dd>
             </div>
           ))}
         </dl>
