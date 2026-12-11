@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Built on the native <dialog> element: it gives us the top-layer, the
@@ -13,6 +14,7 @@ export function Modal({
   description,
   onClose,
   footer,
+  sheet,
   children,
 }: {
   open: boolean;
@@ -20,6 +22,8 @@ export function Modal({
   description?: string;
   onClose: () => void;
   footer?: ReactNode;
+  /** On phones, slide up from the bottom edge (like a share sheet) instead of floating mid-screen. */
+  sheet?: boolean;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -42,7 +46,10 @@ export function Modal({
         // Clicks land on the dialog itself only when they hit the backdrop.
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[480px] max-w-[calc(100vw-32px)] rounded-card border border-(--border-default) bg-gray-0 p-0 shadow-md backdrop:bg-gray-900/40"
+      className={cn(
+        "m-auto w-[480px] max-w-[calc(100vw-32px)] rounded-card border border-(--border-default) bg-gray-0 p-0 shadow-md backdrop:bg-gray-900/40",
+        sheet && "max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:pb-[env(safe-area-inset-bottom)]",
+      )}
     >
       <div className="flex items-start justify-between gap-4 p-6 pb-4">
         <div>

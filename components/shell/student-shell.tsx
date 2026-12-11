@@ -93,7 +93,7 @@ function StudentShellContent({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative flex h-dvh flex-col bg-gray-0">
-      {installApp.iosHelp}
+      {installApp.help}
       <Topbar
         userInitials={initials}
         userImage={user?.profileImage}

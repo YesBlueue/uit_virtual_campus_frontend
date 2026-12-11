@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Download, Share, SquarePlus, WifiOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, Download, Ellipsis, Share, SquarePlus, WifiOff } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { CAMPUS_MODEL_URL } from "@/lib/campus-model";
+import { cn } from "@/lib/utils";
+
+/** The Android app (a signed wrapper around this site), downloaded straight from here. */
+export const APK_URL = "/uit-virtual-campus.apk";
+export const APK_SIZE = "1.1 MB";
+const APK_NAME = "UIT Virtual Campus.apk";
 
 /** Chrome/Edge/Samsung Internet only; not in the DOM typings. */
 type BeforeInstallPromptEvent = Event & {
@@ -39,13 +45,59 @@ function isIos() {
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-type InstallMode = "prompt" | "ios" | null;
+function isAndroid() {
+  return /Android/i.test(navigator.userAgent);
+}
+
+/**
+ * Safari itself. Only Safari can add a page to the Home Screen reliably; Chrome, Firefox
+ * and Edge on iPhone, and apps' built-in browsers (Facebook, Messenger, Instagram, Viber…),
+ * either can't or hide it somewhere else.
+ */
+function isIosSafari() {
+  const ua = navigator.userAgent;
+  return (
+    /Safari\//.test(ua) &&
+    /Version\//.test(ua) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Viber|Zalo|Telegram/i.test(ua)
+  );
+}
+
+/** Safari's version; Safari 26 (iOS 26) moved Share into the ••• menu. */
+function safariVersion() {
+  const m = /Version\/(\d+)/.exec(navigator.userAgent);
+  return m ? Number(m[1]) : 0;
+}
+
+function isIpad() {
+  const ua = navigator.userAgent;
+  return /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * "android": download the APK, then show how to install it.
+ * "ios": show how to add it to the Home Screen (or to open Safari first).
+ * "prompt": the browser's own install prompt (Chrome or Edge on a computer).
+ */
+type InstallMode = "android" | "ios" | "prompt" | null;
 
 function getMode(): InstallMode {
   if (isStandalone()) return null;
-  if (deferred) return "prompt";
-  return isIos() ? "ios" : null;
+  if (isAndroid()) return "android";
+  if (isIos()) return "ios";
+  return deferred ? "prompt" : null;
 }
+
+function downloadApk() {
+  const a = document.createElement("a");
+  a.href = APK_URL;
+  a.download = APK_NAME;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+const noSubscribe = () => () => {};
 
 // The installed app always opens at the manifest's start_url, so that page must
 // be saved even when the app moves on from it before the service worker is ready.
@@ -134,17 +186,21 @@ export function PwaSetup() {
 }
 
 /**
- * How this device can install the app: "prompt" (Android/desktop Chrome),
- * "ios" (Safari, by hand from the Share menu), or null (already installed,
- * or a browser that can't).
+ * How this device can install the app (see InstallMode), the action for an
+ * "Install" button, and the guide it opens (render `help` once, anywhere).
  */
 export function useInstallApp() {
   const mode = useSyncExternalStore(subscribe, getMode, () => null);
-  const [iosHelpOpen, setIosHelpOpen] = useState(false);
+  const [guide, setGuide] = useState<"android" | "ios" | null>(null);
 
   const install = async () => {
+    if (mode === "android") {
+      downloadApk();
+      setGuide("android");
+      return;
+    }
     if (mode === "ios") {
-      setIosHelpOpen(true);
+      setGuide("ios");
       return;
     }
     if (!deferred) return;
@@ -155,51 +211,223 @@ export function useInstallApp() {
     notify();
   };
 
-  const iosHelp = <IosInstallHelp open={iosHelpOpen} onClose={() => setIosHelpOpen(false)} />;
-  return { mode, install, iosHelp };
+  const close = () => setGuide(null);
+  const help = (
+    <>
+      <AndroidInstallGuide open={guide === "android"} onClose={close} />
+      <IosInstallGuide open={guide === "ios"} onClose={close} />
+    </>
+  );
+  return { mode, install, help };
 }
 
-function IosInstallHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
+function AndroidInstallGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal
       open={open}
-      title="Install on iPhone or iPad"
-      description="Add UIT Virtual Campus to your Home Screen to open it like an app."
+      sheet
+      title="Install UIT Virtual Campus"
       onClose={onClose}
-      footer={<Button onClick={onClose}>Got it</Button>}
+      footer={
+        <>
+          <a href={APK_URL} download={APK_NAME} className={buttonClasses({ variant: "secondary" })}>
+            Download again
+          </a>
+          <Button onClick={onClose}>Done</Button>
+        </>
+      }
     >
-      <ol className="flex flex-col gap-3 px-6 pb-2 text-body text-ink">
-        <li className="flex items-center gap-3">
-          <StepNumber n={1} />
-          <span>
-            In Safari, tap <Share size={16} className="inline align-text-bottom text-brand-500" aria-label="Share" />{" "}
-            <span className="font-medium">Share</span> in the toolbar.
-          </span>
-        </li>
-        <li className="flex items-center gap-3">
-          <StepNumber n={2} />
-          <span>
-            Scroll down and tap{" "}
-            <SquarePlus size={16} className="inline align-text-bottom text-brand-500" aria-hidden />{" "}
-            <span className="font-medium">Add to Home Screen</span>.
-          </span>
-        </li>
-        <li className="flex items-center gap-3">
-          <StepNumber n={3} />
-          <span>
-            Tap <span className="font-medium">Add</span>. The app appears on your Home Screen.
-          </span>
-        </li>
+      <p className="flex items-center gap-2 rounded-lg bg-success-bg px-3 py-2 text-small font-medium text-success">
+        <Check size={16} className="shrink-0" aria-hidden />
+        Your download has started ({APK_SIZE}).
+      </p>
+      <ol className="mt-4 flex flex-col gap-4 pb-2 text-body text-ink">
+        <GuideStep n={1}>
+          If Chrome warns about the file, tap <b className="font-semibold">Download anyway</b>. It&apos;s safe: it comes
+          from this website.
+          <Picture>
+            <AndroidDialog
+              title="File might be harmful"
+              text={`Do you want to keep ${APK_NAME} anyway?`}
+              actions={["Cancel", "Download anyway"]}
+            />
+          </Picture>
+        </GuideStep>
+        <GuideStep n={2}>
+          Tap <b className="font-semibold">Open</b>. If your phone asks, tap <b className="font-semibold">Settings</b>, turn
+          on <b className="font-semibold">Allow from this source</b>, then go back.
+          <Picture>
+            <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2.5 text-[13px] text-[#1f1f1f] shadow-sm">
+              Allow from this source
+              <span className={cn(HIGHLIGHT, "relative h-[18px] w-8 rounded-full bg-[#0b57d0]")}>
+                <span className="absolute top-[3px] right-[3px] size-3 rounded-full bg-white" />
+              </span>
+            </div>
+          </Picture>
+        </GuideStep>
+        <GuideStep n={3}>
+          Tap <b className="font-semibold">Install</b>. If Play Protect warns you, tap{" "}
+          <b className="font-semibold">More details</b>, then <b className="font-semibold">Install anyway</b>. The app
+          appears with your other apps.
+        </GuideStep>
       </ol>
     </Modal>
   );
 }
 
-function StepNumber({ n }: { n: number }) {
+function IosInstallGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const safari = useSyncExternalStore(noSubscribe, isIosSafari, () => true);
+  const ipad = useSyncExternalStore(noSubscribe, isIpad, () => false);
+  const newSafari = useSyncExternalStore(noSubscribe, () => safariVersion() >= 26, () => true);
+  const [copied, setCopied] = useState(false);
+  const device = ipad ? "iPad" : "iPhone";
+
+  if (!safari) {
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        setCopied(true);
+      } catch {
+        // Some apps' browsers block the clipboard; the address is shown to type instead.
+      }
+    };
+    return (
+      <Modal
+        open={open}
+        sheet
+        title="Open this page in Safari first"
+        description={`You opened it inside another app. Only Safari can put the app on your ${device}'s Home Screen.`}
+        onClose={() => {
+          setCopied(false);
+          onClose();
+        }}
+        footer={<Button onClick={copy}>{copied ? "Link copied" : "Copy link"}</Button>}
+      >
+        <ol className="flex flex-col gap-4 pb-2 text-body text-ink">
+          <GuideStep n={1}>
+            Tap <b className="font-semibold">Copy link</b> below.
+          </GuideStep>
+          <GuideStep n={2}>
+            Open <b className="font-semibold">Safari</b> (the blue compass icon), tap the address bar and paste. Or type{" "}
+            <b className="font-semibold">uit-virtualcampus.com</b>.
+          </GuideStep>
+          <GuideStep n={3}>In Safari, tap the same button again to see the steps.</GuideStep>
+        </ol>
+      </Modal>
+    );
+  }
+
+  const steps: ReactNode[] = newSafari
+    ? [
+        <>
+          Tap the <b className="font-semibold">•••</b> button at the {ipad ? "top" : "bottom"} right of the screen.
+          <Picture>
+            <SafariBar button="more" />
+          </Picture>
+        </>,
+        <>
+          Tap <b className="font-semibold">Share</b>.
+        </>,
+      ]
+    : [
+        <>
+          Tap the <b className="font-semibold">Share</b> button (a square with an arrow) at the{" "}
+          {ipad ? "top right" : "bottom"} of the screen.
+          <Picture>
+            <SafariBar button="share" />
+          </Picture>
+        </>,
+      ];
+  steps.push(
+    <>
+      Scroll down and tap <b className="font-semibold">Add to Home Screen</b>.
+      <Picture>
+        <div className="overflow-hidden rounded-xl bg-white text-[13px] text-[#1c1c1e] shadow-sm">
+          <div className="flex items-center justify-between px-3 py-2">
+            Add to Favourites <span aria-hidden>☆</span>
+          </div>
+          <div className="flex items-center justify-between rounded-xl px-3 py-2 outline-2 -outline-offset-2 outline-amber-500">
+            Add to Home Screen <SquarePlus size={15} aria-hidden />
+          </div>
+        </div>
+      </Picture>
+    </>,
+    <>
+      Tap <b className="font-semibold">Add</b> at the top right. Done: look for the UIT icon on your Home Screen.
+    </>,
+  );
+
   return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-small font-medium text-brand-600">
-      {n}
-    </span>
+    <Modal
+      open={open}
+      sheet
+      title={`Put the app on your ${device}`}
+      description={`It takes ${steps.length} taps. Keep this page open in Safari.`}
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Got it</Button>}
+    >
+      <ol className="flex flex-col gap-4 pb-2 text-body text-ink">
+        {steps.map((step, i) => (
+          <GuideStep key={i} n={i + 1}>
+            {step}
+          </GuideStep>
+        ))}
+      </ol>
+    </Modal>
+  );
+}
+
+/** The orange ring around the button to tap in the pictures. */
+const HIGHLIGHT = "outline-2 outline-offset-2 outline-amber-500";
+
+function GuideStep({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-500 text-small font-semibold text-white">
+        {n}
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </li>
+  );
+}
+
+/** A small drawing of what the phone will show, beneath a step. */
+function Picture({ children }: { children: ReactNode }) {
+  return (
+    <div aria-hidden className="mt-2 rounded-xl bg-gray-100 p-2.5">
+      {children}
+    </div>
+  );
+}
+
+function AndroidDialog({ title, text, actions }: { title: string; text: string; actions: [string, string] }) {
+  return (
+    <div className="rounded-2xl bg-white px-3.5 py-3 text-[12.5px] leading-snug text-[#1f1f1f] shadow-sm">
+      <div className="mb-1 text-[13.5px] font-medium">{title}</div>
+      {text}
+      <div className="mt-2 flex justify-end gap-4 font-medium text-[#0b57d0]">
+        <span>{actions[0]}</span>
+        <span className={cn(HIGHLIGHT, "rounded-md px-1")}>{actions[1]}</span>
+      </div>
+    </div>
+  );
+}
+
+function SafariBar({ button }: { button: "more" | "share" }) {
+  return (
+    <div className="flex items-center gap-2 rounded-full bg-white px-2 py-1.5 text-[12.5px] text-[#1c1c1e] shadow-sm">
+      <span className="grid size-7 place-items-center">‹</span>
+      <span className="flex-1 rounded-full bg-[#7676801f] py-1.5 text-center">uit-virtualcampus.com</span>
+      {button === "more" ? (
+        <span className={cn(HIGHLIGHT, "grid size-7 place-items-center rounded-full")}>
+          <Ellipsis size={18} />
+        </span>
+      ) : (
+        <span className={cn(HIGHLIGHT, "grid size-7 place-items-center rounded-full text-[#007aff]")}>
+          <Share size={16} />
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -229,14 +457,14 @@ export function OfflineBanner() {
 
 /** Full-width button for the sign-in page; renders nothing where the app can't be installed. */
 export function InstallAppButton() {
-  const { mode, install, iosHelp } = useInstallApp();
+  const { mode, install, help } = useInstallApp();
   if (!mode) return null;
   return (
     <>
       <Button type="button" variant="ghost" fullWidth iconLeft={<Download size={16} />} onClick={install}>
         Install app
       </Button>
-      {iosHelp}
+      {help}
     </>
   );
 }

@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // backend, fonts CDN, etc.
   if (url.pathname.startsWith("/supabase/") || url.pathname.startsWith("/api/")) return;
+  if (url.pathname.endsWith(".apk")) return; // the Android app download: straight from the network, never cached
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));

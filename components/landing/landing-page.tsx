@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { isStandalone, useInstallApp } from "@/components/pwa/install";
+import { APK_SIZE, isStandalone, useInstallApp } from "@/components/pwa/install";
 import { Logo } from "@/components/shell/logo";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -53,7 +53,7 @@ function AndroidIcon({ className }: { className?: string }) {
 }
 
 const WAYS: { id: Device; name: string; action: string; icon: (cls: string) => ReactNode }[] = [
-  { id: "android", name: "Android", action: "Install the app", icon: (c) => <AndroidIcon className={c} /> },
+  { id: "android", name: "Android", action: `Download the app · ${APK_SIZE}`, icon: (c) => <AndroidIcon className={c} /> },
   { id: "iphone", name: "iPhone", action: "Add to Home Screen", icon: (c) => <Smartphone className={c} aria-hidden /> },
   { id: "web", name: "Browser", action: "Open it now →", icon: (c) => <Globe className={c} aria-hidden /> },
 ];
@@ -150,7 +150,7 @@ const STEP_ROOM = { id: "room_325", number: "325" };
 export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const router = useRouter();
   const { user, loading, isAuthenticated, enterGuestMode } = useAuth();
-  const { mode: installMode, install, iosHelp } = useInstallApp();
+  const { install, help: installHelp } = useInstallApp();
   const countRef = useCountUp();
   const device = useSyncExternalStore(noSubscribe, detectDevice, () => "web" as Device);
   // A saved session means this person has signed in here before: /login shows
@@ -158,7 +158,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
   const savedSession = useSyncExternalStore(noSubscribe, hasSavedSession, () => false);
   const inApp = useSyncExternalStore(noSubscribe, isStandalone, () => false);
   const signedIn = savedSession || (isAuthenticated && !!user);
-  const [help, setHelp] = useState<"android" | "android-qr" | "iphone-qr" | null>(null);
+  const [help, setHelp] = useState<"android-qr" | "iphone-qr" | null>(null);
   const dockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -178,10 +178,8 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
     } else if (way !== device) {
       // On a computer (or the other kind of phone): open the site on the right phone first.
       setHelp(way === "android" ? "android-qr" : "iphone-qr");
-    } else if (way === "android" && installMode !== "prompt") {
-      setHelp("android"); // Chrome hasn't offered its install prompt (yet): show the menu steps.
     } else {
-      void install(); // Android: Chrome's install prompt. iPhone: the Add to Home Screen steps.
+      void install(); // Android: download the app and show how to install it. iPhone: the Home Screen steps.
     }
   };
 
@@ -442,22 +440,7 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
         </div>
       </footer>
 
-      {iosHelp}
-      <Modal
-        open={help === "android"}
-        title="Install on Android"
-        description="Add UIT Virtual Campus to your Home Screen to open it like an app."
-        onClose={() => setHelp(null)}
-        footer={<Button onClick={() => setHelp(null)}>Got it</Button>}
-      >
-        <ol className="flex flex-col gap-3 px-6 pb-2 text-body text-ink">
-          <HelpStep n={1}>In Chrome, tap the <span className="font-medium">⋮</span> menu at the top right.</HelpStep>
-          <HelpStep n={2}>
-            Tap <span className="font-medium">Add to Home screen</span> (or <span className="font-medium">Install app</span>).
-          </HelpStep>
-          <HelpStep n={3}>Tap <span className="font-medium">Install</span>. The app appears on your Home Screen.</HelpStep>
-        </ol>
-      </Modal>
+      {installHelp}
       <Modal
         open={help === "android-qr" || help === "iphone-qr"}
         title={help === "iphone-qr" ? "Get it on your iPhone" : "Get it on your Android phone"}
@@ -477,9 +460,9 @@ export function LandingPage({ rooms }: { rooms: RoomLabels }) {
           />
           <p className="text-body text-ink">
             {help === "iphone-qr" ? (
-              <>Open the link in <span className="font-medium">Safari</span>, tap Share, then <span className="font-medium">Add to Home Screen</span>.</>
+              <>Open the link in <span className="font-medium">Safari</span>, then tap <span className="font-medium">iPhone · Add to Home Screen</span> for the steps.</>
             ) : (
-              <>Open the link in <span className="font-medium">Chrome</span>, then tap <span className="font-medium">Android · Install the app</span>.</>
+              <>Open the link on your phone, then tap <span className="font-medium">Android · Download the app</span>.</>
             )}
           </p>
         </div>
@@ -509,16 +492,5 @@ function Step({ n, title, text, flush, children }: { n: number; title: string; t
         <p className="mt-1 text-[14.5px] text-secondary max-md:text-[14px]">{text}</p>
       </div>
     </div>
-  );
-}
-
-function HelpStep({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-small font-medium text-brand-600">
-        {n}
-      </span>
-      <span>{children}</span>
-    </li>
   );
 }
