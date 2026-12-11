@@ -83,7 +83,9 @@ export function Sidebar({
             className="absolute inset-y-0 left-0 flex w-[min(288px,85vw)] flex-col bg-brand-900 shadow-lg"
           >
             <div className="flex h-(--topbar-h) shrink-0 items-center justify-between px-3.5">
-              <Logo subtitle onDark dense size={36} />
+              <Link href="/" title="UIT Virtual Campus home" onClick={onMobileClose} className="rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <Logo subtitle onDark dense size={36} />
+              </Link>
               <button
                 type="button"
                 aria-label="Close menu"

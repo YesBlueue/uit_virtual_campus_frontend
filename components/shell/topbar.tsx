@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Bell, Menu, MessageSquare } from "lucide-react";
 import { Logo } from "./logo";
 import { mediaUrl } from "@/lib/media";
@@ -72,7 +73,10 @@ export function Topbar({
           collapsed ? "w-16 justify-center" : "w-(--sidebar-w) px-3.5",
         )}
       >
-        {collapsed ? <Logo markOnly size={34} /> : <Logo subtitle onDark dense size={36} />}
+        {/* The logo goes to the home page (uit-virtualcampus.com). */}
+        <Link href="/" title="UIT Virtual Campus home" className="rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          {collapsed ? <Logo markOnly size={34} /> : <Logo subtitle onDark dense size={36} />}
+        </Link>
       </div>
 
       <div className="flex h-full min-w-0 flex-1 items-center gap-2 border-b border-(--border-default) px-3 md:gap-4 md:px-6">
