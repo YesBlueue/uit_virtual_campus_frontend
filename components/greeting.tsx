@@ -36,7 +36,11 @@ export function Greeting({ name }: { name: string }) {
 
   return (
     <>
-      {hydrated ? greetingFor(new Date()) : "Hello"}, {name}
+      {hydrated ? greetingFor(new Date()) : "Hello"},{" "}
+      {/* One unit: when the line runs out, the whole name moves down instead of
+          splitting ("Happy weekend, Thaw Thaw / Tun"). A name wider than the
+          screen still wraps inside the block, so nothing is cut off. */}
+      <span className="inline-block">{name}</span>
     </>
   );
 }
