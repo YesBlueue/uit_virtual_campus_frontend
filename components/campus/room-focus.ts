@@ -14,6 +14,7 @@ import {
   type PerspectiveCamera,
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { showOriginalStatic } from "./merge-static";
 
 /**
  * "Show me this room": the camera glides to the room, everything else on
@@ -91,6 +92,14 @@ export function useRoomFocus({
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
   const canvas = useThree((s) => s.gl.domElement);
+  // The map draws on demand: ask for a frame (and new shadows, since castShadow
+  // changes) whenever focus changes the scene.
+  const getThree = useThree((s) => s.get);
+  function redraw() {
+    const { gl, invalidate } = getThree();
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }
   const focusedRef = useRef(false);
   const mountedAt = useRef(0);
   const glide = useRef<Glide | null>(null);
@@ -129,6 +138,7 @@ export function useRoomFocus({
       mesh.castShadow = castShadow;
     });
     faded.current.clear();
+    showOriginalStatic(scene, false);
     overlays.current.forEach((overlay) => {
       overlay.parent?.remove(overlay);
       (overlay.material as Material).dispose();
@@ -136,6 +146,7 @@ export function useRoomFocus({
     overlays.current = [];
     hiddenWhileFocused.current.forEach((m) => (m.visible = true));
     focusedRef.current = false;
+    redraw();
   }
 
   function apply(group: Object3D) {
@@ -144,6 +155,8 @@ export function useRoomFocus({
     group.traverse((o) => {
       if (o instanceof Mesh && !o.userData.tintOverlay) roomMeshes.add(o);
     });
+    // The ghost is built from the original pieces (see merge-static.ts).
+    showOriginalStatic(scene, true);
     // Everything else, overlays excluded (they have their own handling).
     scene.traverse((o) => {
       if (!(o instanceof Mesh) || roomMeshes.has(o) || o.userData.tintOverlay) return;
@@ -173,6 +186,7 @@ export function useRoomFocus({
     });
     hiddenWhileFocused.current.forEach((m) => (m.visible = false));
     focusedRef.current = true;
+    redraw();
 
     if (!controls) return;
     const box = new Box3().setFromObject(group);
@@ -253,6 +267,8 @@ export function useRoomFocus({
   useFrame(() => {
     const g = glide.current;
     if (!g || !controls) return;
+    // Keep frames coming until the glide is done (including the wait below).
+    getThree().invalidate();
     const now = performance.now();
     if (g.startedAt === null) {
       if (now - mountedAt.current < INITIAL_FIT_MS) return;

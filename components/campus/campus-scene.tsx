@@ -2,7 +2,7 @@
 
 import { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { MutableRefObject, ReactNode } from "react";
-import { Canvas, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Bounds, Html, OrbitControls, useBounds, useGLTF, useProgress } from "@react-three/drei";
 import { AlertTriangle } from "lucide-react";
 import {
@@ -20,6 +20,7 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { Button } from "@/components/ui/button";
 import { roomDisplayName } from "@/lib/types/campus";
 import { MapLoadingChip } from "./map-loading-chip";
+import { mergeStaticMeshes } from "./merge-static";
 import { useRoomFocus, type FocusRequest } from "./room-focus";
 import type { Room } from "@/lib/types/campus";
 import { CAMPUS_MODEL_URL } from "@/lib/campus-model";
@@ -233,6 +234,10 @@ function CampusModel({
   buildingOccupancy?: Map<number, { free: number; total: number }>;
 }) {
   const { scene } = useGLTF(CAMPUS_MODEL_URL);
+  // The canvas only draws when asked (frameloop="demand"), so every change made
+  // to the scene outside React (tints, merging) has to ask for a new frame.
+  const invalidate = useThree((s) => s.invalidate);
+  const getThree = useThree((s) => s.get);
   const hoverGroupRef = useRef<Object3D | null>(null);
   const hoverMeshesRef = useRef<Mesh[]>([]);
   const [hover, setHover] = useState<{ room: Room; point: Vector3 } | null>(null);
@@ -281,13 +286,20 @@ function CampusModel({
         child.receiveShadow = true;
       }
     });
-  }, [scene]);
+    // After the see-through pass: merging needs to know which materials are see-through.
+    mergeStaticMeshes(scene);
+    // Shadows are drawn once (shadowMap.autoUpdate is off): now that every mesh
+    // has its final castShadow, draw them.
+    getThree().gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [scene, getThree, invalidate]);
 
   function clearHoverTint() {
     removeTintOverlays(hoverMeshesRef.current);
     hoverMeshesRef.current = [];
     hoverGroupRef.current = null;
     setHover(null);
+    invalidate();
   }
 
   function applyHoverTint(group: Object3D, room: Room, point: Vector3) {
@@ -299,12 +311,14 @@ function CampusModel({
     hoverMeshesRef.current = createTintOverlays(group, HOVER_TINT_COLOR, 0.35, -4);
     hoverGroupRef.current = group;
     setHover({ room, point });
+    invalidate();
   }
 
   function clearSelectTint() {
     removeTintOverlays(selectMeshesRef.current);
     selectMeshesRef.current = [];
     selectGroupRef.current = null;
+    invalidate();
   }
 
   function applySelectTint(group: Object3D) {
@@ -314,9 +328,13 @@ function CampusModel({
     // selected and hovered doesn't z-fight between the two overlay layers.
     selectMeshesRef.current = createTintOverlays(group, SELECT_TINT_COLOR, 0.45, -6);
     selectGroupRef.current = group;
+    invalidate();
   }
 
+  // Unmount cleanup only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => clearHoverTint, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => clearSelectTint, []);
   useEffect(() => () => removeTintOverlays(filterMeshesRef.current), []);
 
@@ -338,6 +356,7 @@ function CampusModel({
   useEffect(() => {
     removeTintOverlays(filterMeshesRef.current);
     filterMeshesRef.current = [];
+    invalidate();
     if (!highlightedRoomIds || highlightedRoomIds.size === 0) return;
     const newOverlayMeshes: Mesh[] = [];
     for (const room of rooms) {
@@ -348,7 +367,7 @@ function CampusModel({
     // Filter changed while a room is in focus: stay hidden until the focus ends.
     if (focusedRef.current) newOverlayMeshes.forEach((m) => (m.visible = false));
     filterMeshesRef.current = newOverlayMeshes;
-  }, [highlightedRoomIds, rooms, scene, focusedRef]);
+  }, [highlightedRoomIds, rooms, scene, focusedRef, invalidate]);
 
   return (
     <>
@@ -365,10 +384,12 @@ function CampusModel({
           clearHoverTint();
           const buildingNumber = resolveBuildingRoofNumber(event.object);
           setHoverBuilding(buildingNumber !== null ? { buildingNumber, point: event.point } : null);
+          invalidate();
         }}
         onPointerOut={() => {
           clearHoverTint();
           setHoverBuilding(null);
+          invalidate();
         }}
         onPointerDown={(event: ThreeEvent<PointerEvent>) => {
           event.stopPropagation();
@@ -496,8 +517,17 @@ export const CampusScene = forwardRef<
         camera={INITIAL_CAMERA}
         dpr={[1, 1.5]}
         shadows
+        // Draw only when something changes (camera move, hover, highlight, focus)
+        // instead of 60 times a second while the map just sits there. drei's
+        // OrbitControls and <Bounds> ask for frames themselves; our own scene
+        // changes call invalidate().
+        frameloop="demand"
         gl={{ toneMapping: ACESFilmicToneMapping }}
         onCreated={({ gl }) => {
+          // Nothing on campus moves, so the shadow map is drawn once and only
+          // redrawn when castShadow changes (model ready, room focus), via
+          // gl.shadowMap.needsUpdate. Saves a full second pass every frame.
+          gl.shadowMap.autoUpdate = false;
           // Safety net: if any material shader fails to compile, three.js can't
           // recover on its own, so show a "reload" message instead of a silently
           // broken viewport. Assigning this replaces three's default console
